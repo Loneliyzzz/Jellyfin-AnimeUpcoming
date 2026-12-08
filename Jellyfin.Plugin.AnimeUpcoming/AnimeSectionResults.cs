@@ -28,55 +28,27 @@ public class AnimeSectionPayload
 /// </summary>
 public class AnimeSectionResults
 {
-    /// <summary>"Episode 10 of 12", "Episodes 7-12", or just "Episode 10" when the total is unknown.</summary>
-    private static string EpisodeInfo(AnimeEntry e)
-    {
-        if (e.EpisodeNumber is not int last)
-        {
-            return string.Empty;
-        }
-
-        if (e.FirstEpisodeNumber is int first && first > 0 && first < last)
-        {
-            return $"Episodes {first}-{last}";
-        }
-
-        return e.Episodes is int total ? $"Episode {last} of {total}" : $"Episode {last}";
-    }
+    /// <summary>"Episode 10 of 12", a premiere or finale, or just "Episode 10" when the total is unknown.</summary>
+    private static string EpisodeInfo(RecentAiring e) =>
+        e.Episode == 1 ? "Episode 1 - Premiere"
+        : e.TotalEpisodes is int total && e.Episode == total ? $"Episode {e.Episode} - Finale"
+        : e.TotalEpisodes is int n ? $"Episode {e.Episode} of {n}"
+        : $"Episode {e.Episode}";
 
     /// <summary>"16 Hours Ago - 08/12/2026", in the date format chosen in HSS.</summary>
     private static string AiredText(DateTimeOffset aired, string format, string delimiter)
     {
         TimeSpan ago = DateTimeOffset.UtcNow - aired;
         DateTime local = aired.UtcDateTime.ToLocalTime();
-        int days = (DateTime.Now.Date - local.Date).Days;
+        int days = Math.Max(1, (DateTime.Now.Date - local.Date).Days);
 
         string text = ago.TotalMinutes < 60
             ? "Just Aired"
             : ago.TotalHours < 24
                 ? $"{(int)ago.TotalHours} {((int)ago.TotalHours == 1 ? "Hour" : "Hours")} Ago"
-                : $"{Math.Max(1, days)} {(Math.Max(1, days) == 1 ? "Day" : "Days")} Ago";
+                : $"{days} {(days == 1 ? "Day" : "Days")} Ago";
 
         return $"{text} - {FormatDate(local, format, delimiter)}";
-    }
-
-    /// <summary>
-    /// The poster URL carries a fragment the home script reads to know what a card is (HSS's upcoming
-    /// cards render no item data in the page). Browsers drop the fragment when fetching the image.
-    /// </summary>
-    private static string PosterWithMarker(AnimeEntry e)
-    {
-        StringBuilder marker = new("#au");
-        marker.Append("&air=").Append(Uri.EscapeDataString(e.AirType));
-        foreach (string? name in new[] { e.English, e.Romaji, e.Title }.Distinct())
-        {
-            if (!string.IsNullOrWhiteSpace(name))
-            {
-                marker.Append("&q=").Append(Uri.EscapeDataString(name));
-            }
-        }
-
-        return (e.PosterUrl ?? string.Empty) + marker;
     }
 
     public static QueryResult<BaseItemDto> GetResults(AnimeSectionPayload payload)
@@ -86,48 +58,47 @@ public class AnimeSectionResults
         try
         {
             PluginConfiguration cfg = Plugin.Instance.Configuration;
-            IReadOnlyList<AnimeEntry> entries = AnimeScheduleClient
-                .GetRecentlyAiredAsync(cfg, CancellationToken.None)
+            IReadOnlyList<RecentAiring> entries = AniListRecent
+                .GetRecentAsync(cfg, Math.Clamp(cfg.MaxItems, 1, 100), CancellationToken.None)
                 .GetAwaiter()
                 .GetResult();
 
             (string format, string delimiter) = HssDateFormat();
 
-            foreach (AnimeEntry e in entries.Take(Math.Max(1, cfg.MaxItems)))
+            foreach (RecentAiring e in entries)
             {
+                string id = e.MediaId.ToString(CultureInfo.InvariantCulture);
                 Dictionary<string, string> ids = new()
                 {
+                    ["AniList"] = id,
                     ["EpisodeInfo"] = EpisodeInfo(e),
-                    ["FormattedDate"] = AiredText(e.EpisodeDate, format, delimiter),
-                    ["AirType"] = e.AirType
+                    ["FormattedDate"] = AiredText(e.AiredAt, format, delimiter)
                 };
 
                 if (e.PosterUrl != null)
                 {
-                    ids["SonarrPoster"] = PosterWithMarker(e);
-                }
-
-                if (e.PageUrl != null)
-                {
-                    ids["AnimeSchedule"] = e.PageUrl;
+                    // The fragment tells the home script which show the card is and which badge to
+                    // draw (HSS's upcoming cards render no item data). Browsers ignore it when
+                    // loading the image.
+                    ids["SonarrPoster"] = e.PosterUrl + "#au&id=" + id + "&air=aired";
                 }
 
                 items.Add(new BaseItemDto
                 {
                     // Stable per airing, so the home screen doesn't see "new" items on every load.
-                    Id = new Guid(MD5.HashData(Encoding.UTF8.GetBytes($"anime-upcoming-recent-{e.PageUrl ?? e.Title}-{e.EpisodeNumber}-{e.AirType}"))),
+                    Id = new Guid(MD5.HashData(Encoding.UTF8.GetBytes($"anime-upcoming-recent-{e.MediaId}-{e.Episode}"))),
                     Name = e.Title,
                     SeriesName = e.Title,
                     Type = BaseItemKind.Episode,
-                    IndexNumber = e.EpisodeNumber,
-                    PremiereDate = e.EpisodeDate.UtcDateTime,
+                    IndexNumber = e.Episode,
+                    PremiereDate = e.AiredAt.UtcDateTime,
                     ProviderIds = ids
                 });
             }
         }
         catch (Exception ex)
         {
-            AnimeScheduleClient.Logger?.LogError(ex, "Anime Upcoming: failed to build section results.");
+            AniListRecent.Logger?.LogError(ex, "Anime Upcoming: failed to build section results.");
         }
 
         return new QueryResult<BaseItemDto>

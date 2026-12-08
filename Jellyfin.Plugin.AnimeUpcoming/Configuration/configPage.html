@@ -10,32 +10,52 @@
     <div data-role="content">
         <div class="content-primary">
             <form id="AnimeUpcomingForm">
-                <div class="inputContainer">
-                    <label class="inputLabel inputLabelUnfocused" for="auToken">AnimeSchedule API token</label>
-                    <input id="auToken" type="password" is="emby-input" />
-                    <div class="fieldDescription">From animeschedule.net -> your account settings -> API (create an app, copy its token).</div>
+                <div class="fieldDescription" style="margin-bottom:1.2em">
+                    The "Recently Aired Anime" row lists each show's latest episode from AniList's airing schedule
+                    (the original Japanese broadcast time), newest first.
                 </div>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="auDays">Days to look back</label>
+                    <input id="auDays" type="number" min="1" max="14" is="emby-input" />
+                </div>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="auMax">Maximum cards</label>
+                    <input id="auMax" type="number" min="1" max="100" is="emby-input" />
+                    <div class="fieldDescription">One card per show, for its latest episode.</div>
+                </div>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="auCache">Cache minutes</label>
+                    <input id="auCache" type="number" min="5" max="1440" is="emby-input" />
+                    <div class="fieldDescription">AniList is rate limited, so results are reused for this long (at most an hour for the row).</div>
+                </div>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="auTitle">Row title</label>
+                    <input id="auTitle" type="text" is="emby-input" />
+                    <div class="fieldDescription">Applies after restarting Jellyfin.</div>
+                </div>
+                <h3 class="sectionTitle" style="margin-top:2em">Filters</h3>
                 <div class="checkboxContainer checkboxContainer-withDescription">
                     <label class="emby-checkbox-label">
-                        <input id="auDub" type="checkbox" is="emby-checkbox" />
-                        <span>Also include dubbed episodes (shown after the subbed ones)</span>
+                        <input id="auUseCal" type="checkbox" is="emby-checkbox" />
+                        <span>Use Anime Calendar's filters</span>
+                    </label>
+                    <div class="fieldDescription checkboxFieldDescription">When Anime Calendar is installed, its minimum score, minimum popularity and adult setting are used and the ones below are ignored.</div>
+                </div>
+                <div class="checkboxContainer">
+                    <label class="emby-checkbox-label">
+                        <input id="auAdult" type="checkbox" is="emby-checkbox" />
+                        <span>Hide adult titles</span>
                     </label>
                 </div>
                 <div class="inputContainer">
-                    <label class="inputLabel inputLabelUnfocused" for="auWeeks">Weeks to look back (1-4, 1 = this week only)</label>
-                    <input id="auWeeks" type="number" min="1" max="4" is="emby-input" />
+                    <label class="inputLabel inputLabelUnfocused" for="auMinScore">Minimum AniList score</label>
+                    <input id="auMinScore" type="number" min="0" max="100" is="emby-input" />
+                    <div class="fieldDescription">0-100, 0 for no limit. Shows without a score yet are kept if they meet the popularity minimum.</div>
                 </div>
                 <div class="inputContainer">
-                    <label class="inputLabel inputLabelUnfocused" for="auMax">Max cards</label>
-                    <input id="auMax" type="number" min="1" max="100" is="emby-input" />
-                </div>
-                <div class="inputContainer">
-                    <label class="inputLabel inputLabelUnfocused" for="auTz">Timezone (optional, e.g. Australia/Sydney)</label>
-                    <input id="auTz" type="text" is="emby-input" />
-                </div>
-                <div class="inputContainer">
-                    <label class="inputLabel inputLabelUnfocused" for="auTitle">Section title (applies after restart)</label>
-                    <input id="auTitle" type="text" is="emby-input" />
+                    <label class="inputLabel inputLabelUnfocused" for="auMinPop">Minimum AniList popularity</label>
+                    <input id="auMinPop" type="number" min="0" is="emby-input" />
+                    <div class="fieldDescription">Members who have the show on their AniList, 0 for no limit.</div>
                 </div>
                 <button type="submit" is="emby-button" class="raised button-submit block"><span>Save</span></button>
             </form>
@@ -49,12 +69,14 @@
             page.addEventListener('pageshow', function () {
                 Dashboard.showLoadingMsg();
                 ApiClient.getPluginConfiguration(pluginId).then(function (c) {
-                    document.querySelector('#auToken').value = c.ApiToken || '';
-                    document.querySelector('#auDub').checked = !!c.IncludeDub;
-                    document.querySelector('#auWeeks').value = c.WeeksBack || 2;
+                    document.querySelector('#auDays').value = c.DaysBack || 7;
                     document.querySelector('#auMax').value = c.MaxItems || 30;
-                    document.querySelector('#auTz').value = c.TimeZone || '';
+                    document.querySelector('#auCache').value = c.CacheMinutes || 60;
                     document.querySelector('#auTitle').value = c.SectionTitle || 'Recently Aired Anime';
+                    document.querySelector('#auUseCal').checked = c.UseCalendarFilters !== false;
+                    document.querySelector('#auAdult').checked = c.HideAdult !== false;
+                    document.querySelector('#auMinScore').value = c.MinScore || 0;
+                    document.querySelector('#auMinPop').value = c.MinPopularity || 0;
                     Dashboard.hideLoadingMsg();
                 });
             });
@@ -63,12 +85,18 @@
                 e.preventDefault();
                 Dashboard.showLoadingMsg();
                 ApiClient.getPluginConfiguration(pluginId).then(function (c) {
-                    c.ApiToken = document.querySelector('#auToken').value.trim();
-                    c.IncludeDub = document.querySelector('#auDub').checked;
-                    c.WeeksBack = parseInt(document.querySelector('#auWeeks').value, 10) || 2;
-                    c.MaxItems = parseInt(document.querySelector('#auMax').value, 10) || 30;
-                    c.TimeZone = document.querySelector('#auTz').value.trim();
+                    var num = function (sel, def, lo, hi) {
+                        var v = parseInt(document.querySelector(sel).value, 10);
+                        return Math.min(hi, Math.max(lo, isNaN(v) ? def : v));
+                    };
+                    c.DaysBack = num('#auDays', 7, 1, 14);
+                    c.MaxItems = num('#auMax', 30, 1, 100);
+                    c.CacheMinutes = num('#auCache', 60, 5, 1440);
                     c.SectionTitle = document.querySelector('#auTitle').value.trim() || 'Recently Aired Anime';
+                    c.UseCalendarFilters = document.querySelector('#auUseCal').checked;
+                    c.HideAdult = document.querySelector('#auAdult').checked;
+                    c.MinScore = num('#auMinScore', 0, 0, 100);
+                    c.MinPopularity = num('#auMinPop', 0, 0, 100000000);
                     ApiClient.updatePluginConfiguration(pluginId, c).then(Dashboard.processPluginConfigurationUpdateResult);
                 });
                 return false;

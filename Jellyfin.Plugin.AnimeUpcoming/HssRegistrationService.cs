@@ -27,7 +27,7 @@ public sealed class HssRegistrationService : IHostedService
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        AnimeScheduleClient.Logger = _log;
+        AniListRecent.Logger = _log;
         AniListClient.Logger = _log;
         _cts = new CancellationTokenSource();
         _ = Task.Run(() => RegisterLoopAsync(_cts.Token));

@@ -1,7 +1,7 @@
 /*
  * Anime home cards: loaded on Jellyfin's home screen through JavaScript Injector.
  *
- * - Relabels the badge on "Recently Aired Anime" cards from UPCOMING to SUB / DUB / RAW.
+ * - Relabels the badge on "Recently Aired Anime" cards from UPCOMING to AIRED.
  * - Makes the cards of that row and of Anime Calendar's "Upcoming Anime" row clickable: a click
  *   opens the Discover page's detail panel (trailer, cast, request) in a full-screen frame.
  *
@@ -16,7 +16,7 @@
 
   // Jellyfin may run under a base path (e.g. /jellyfin/web/...): everything before /web/ is the base.
   var BASE = (location.pathname.split('/web/')[0] || '').replace(/\/$/, '');
-  var BADGE = { sub: 'Sub', dub: 'Dub', raw: 'Raw' };
+  var BADGE = { aired: 'Aired', sub: 'Sub', dub: 'Dub', raw: 'Raw' };
 
   var style = document.createElement('style');
   style.textContent =
@@ -24,6 +24,7 @@
     '.au-card .cardScalable { transition: transform .2s ease, box-shadow .2s ease; }' +
     '.au-card:hover .cardScalable { transform: translateY(-3px); box-shadow: 0 10px 22px rgba(0,0,0,.45); }' +
     '.au-card .upcomingShowCard[data-au-badge]:before { content: attr(data-au-badge); }' +
+    '.au-card .upcomingShowCard.au-aired:before { background-color: rgb(29 78 216 / .92); }' +
     '.au-card .upcomingShowCard.au-sub:before { background-color: rgb(30 58 138 / .92); }' +
     '.au-card .upcomingShowCard.au-dub:before { background-color: rgb(107 33 168 / .92); }' +
     '.au-card .upcomingShowCard.au-raw:before { background-color: rgb(82 82 91 / .92); }' +
