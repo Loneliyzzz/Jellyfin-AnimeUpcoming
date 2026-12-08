@@ -96,17 +96,19 @@
   }
 
   // In the library? Asked as the signed-in user (ApiClient adds their token), so only libraries
-  // they can see count. Found items are remembered for the visit; misses are asked again, since a
+  // they can see count. Found items are remembered for the visit; misses for a minute, since a
   // show may be added at any time.
-  var found = {};
+  var found = {}, missedAt = {};
 
   function libraryMatch(id) {
     if (found[id]) { return Promise.resolve(found[id]); }
+    if (missedAt[id] && Date.now() - missedAt[id] < 60000) { return Promise.resolve(null); }
     var api = window.ApiClient;
     if (!api || !api.getUrl || !api.getJSON) { return Promise.resolve(null); }
 
     var request = api.getJSON(api.getUrl('AnimeUpcoming/LibraryMatch', { id: id })).then(function (r) {
       if (r && r.found && r.id) { found[id] = r; return r; }
+      missedAt[id] = Date.now();
       return null;
     }, function () { return null; });
 
@@ -124,6 +126,25 @@
     }
     location.hash = '#/details?id=' + encodeURIComponent(itemId) + (serverId ? '&serverId=' + encodeURIComponent(serverId) : '');
   }
+
+  // A show by AniList id: its Jellyfin page when it's in the library, else the detail panel.
+  // Resolves true when it went to the library.
+  function openShow(id) {
+    id = String(id);
+    return libraryMatch(id).then(function (r) {
+      if (r) { showItem(r.id); return true; }
+      open(new URLSearchParams('id=' + encodeURIComponent(id)));
+      return false;
+    });
+  }
+
+  // For Anime Calendar's page, which runs in a Custom Tab frame on the same origin: it calls these
+  // through window.parent, so its clicks behave like the home rows' and the panel covers the whole
+  // window rather than just the tab.
+  window.AnimeHome = {
+    match: function (id) { return libraryMatch(String(id)); },
+    openShow: openShow
+  };
 
   // The panel asks to be closed once its own closing animation has finished.
   window.addEventListener('message', function (e) {
@@ -149,10 +170,7 @@
     if (card.classList.contains('au-busy')) { return; }
 
     card.classList.add('au-busy');
-    libraryMatch(id).then(function (r) {
-      card.classList.remove('au-busy');
-      if (r) { showItem(r.id); } else { open(m); }
-    });
+    openShow(id).then(function () { card.classList.remove('au-busy'); });
   }, true);
 
   // Home Screen Sections draws rows as they load and again on every visit to the home screen.
