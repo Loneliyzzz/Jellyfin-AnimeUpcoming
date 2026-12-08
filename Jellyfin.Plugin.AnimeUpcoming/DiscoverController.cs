@@ -61,6 +61,23 @@ public class DiscoverController : ControllerBase
         return Content(json, MediaTypeNames.Application.Json);
     }
 
+    /// <summary>One anime in full, for the detail panel.</summary>
+    [HttpGet("DiscoverDetails")]
+    [Produces(MediaTypeNames.Application.Json)]
+    public async Task<ActionResult> GetDetails([FromQuery] int id, CancellationToken cancellationToken)
+    {
+        if (id <= 0)
+        {
+            return BadRequest();
+        }
+
+        string json = await AniListClient
+            .GetDetailsAsync(id, Plugin.Instance.Configuration.CacheMinutes, cancellationToken)
+            .ConfigureAwait(false);
+
+        return Content(json, MediaTypeNames.Application.Json);
+    }
+
     /// <summary>The filter bar.</summary>
     [HttpGet("DiscoverSearch")]
     [Produces(MediaTypeNames.Application.Json)]

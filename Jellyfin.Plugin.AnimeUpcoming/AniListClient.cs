@@ -63,6 +63,57 @@ query ($page: Int, $perPage: Int, $search: String, $genre: [String], $seasonYear
   }}
 }}";
 
+    /// <summary>Everything the detail panel shows, for one anime.</summary>
+    private const string DetailsQuery = @"
+query ($id: Int) {
+  Media(id: $id, type: ANIME) {
+    id
+    siteUrl
+    title { romaji english native }
+    synonyms
+    coverImage { extraLarge large color }
+    bannerImage
+    description(asHtml: false)
+    format
+    status
+    episodes
+    duration
+    season
+    seasonYear
+    startDate { year month day }
+    endDate { year month day }
+    averageScore
+    popularity
+    favourites
+    genres
+    source
+    countryOfOrigin
+    studios(isMain: true) { nodes { name } }
+    trailer { id site thumbnail }
+    nextAiringEpisode { episode airingAt }
+    externalLinks { site url type color }
+    characters(sort: [ROLE, RELEVANCE, ID], perPage: 12) {
+      edges {
+        role
+        node { name { full } image { medium } }
+        voiceActors(language: JAPANESE, sort: [RELEVANCE, ID]) { name { full } image { medium } }
+      }
+    }
+    relations {
+      edges {
+        relationType(version: 2)
+        node { id type format status seasonYear title { romaji english } coverImage { large color } }
+      }
+    }
+  }
+}";
+
+    public static Task<string> GetDetailsAsync(int id, int cacheMinutes, CancellationToken ct)
+    {
+        Dictionary<string, object?> variables = new() { ["id"] = id };
+        return RunAsync($"details:{id}", DetailsQuery, variables, cacheMinutes, ct);
+    }
+
     public static Task<string> GetHomeAsync(int cacheMinutes, CancellationToken ct)
     {
         (string season, int year) current = CurrentSeason(DateTime.UtcNow);

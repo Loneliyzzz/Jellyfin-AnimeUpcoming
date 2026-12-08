@@ -21,6 +21,7 @@
     --orange:    #f79a63;
     --red:       #e85d75;
     --pink:      #f779a4;
+    --accent:    #6b5ce7;   /* request actions */
     --radius:    4px;
     --card-w:    138px;   /* poster width in the scrolling rows */
     --card-gap:  1.15rem;
@@ -247,21 +248,227 @@
   .home-btn:hover { background: var(--surface-2); color: var(--blue); }
   .home-btn svg { width: 9px; height: 13px; fill: currentColor; }
 
-  /* ---------- request button + modal ---------- */
+  /* ---------- detail panel ---------- */
 
-  .req {
-    position: absolute; bottom: .4rem; right: .4rem;
-    width: 1.75rem; height: 1.75rem;
-    display: none; align-items: center; justify-content: center;
-    border: 0; border-radius: 50%;
-    background: rgba(11,22,34,.85); color: #fff;
-    cursor: pointer; padding: 0;
-    opacity: 0; transition: opacity .12s ease, background-color .12s ease;
+  body.locked { overflow: hidden; }
+
+  .dt-bg {
+    position: fixed; inset: 0; z-index: 40;
+    overflow-y: auto; overscroll-behavior: contain;
+    padding: 2.2rem 1.5rem;
+    background: rgba(5,11,18,.8);
+    backdrop-filter: blur(3px);
+    animation: au-fade .25s ease both;
   }
-  body.can-request .req { display: flex; }
-  .card:hover .req, .req:focus { opacity: 1; }
-  .req:hover { background: var(--blue); }
-  .req svg { width: 13px; height: 13px; fill: currentColor; }
+  .dt {
+    position: relative;
+    max-width: 1180px; margin: 0 auto;
+    background: var(--bg);
+    border-radius: 10px; overflow: hidden;
+    box-shadow: 0 24px 70px rgba(0,0,0,.65);
+    animation: au-rise .4s cubic-bezier(.2,.7,.2,1) both;
+  }
+  .dt-bg.closing      { animation: au-fade .2s ease reverse both; }
+  .dt-bg.closing .dt  { animation: au-rise .2s ease-in reverse both; }
+
+  .dt-close {
+    position: absolute; top: 1rem; right: 1rem; z-index: 3;
+    width: 2.4rem; height: 2.4rem;
+    display: flex; align-items: center; justify-content: center;
+    border: 0; border-radius: 50%;
+    background: rgba(11,22,34,.75); color: #fff; cursor: pointer;
+    transition: background-color .15s ease, transform .15s ease;
+  }
+  .dt-close:hover { background: var(--surface-2); transform: rotate(90deg); }
+  .dt-close svg { width: 14px; height: 14px; fill: currentColor; }
+
+  .dt-hero {
+    position: relative; height: 320px;
+    background: var(--surface) center 25% / cover no-repeat;
+    animation: dt-zoom 1.2s cubic-bezier(.2,.7,.2,1) both;
+  }
+  .dt-hero.blurred { filter: blur(18px) saturate(1.2); transform: scale(1.15); animation: none; }
+  .dt-hero-wrap { position: relative; overflow: hidden; }
+  .dt-hero-wrap::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(to bottom, rgba(11,22,34,.1) 0%, rgba(11,22,34,.55) 55%, var(--bg) 100%);
+  }
+  @keyframes dt-zoom { from { transform: scale(1.08); opacity: .3; } to { transform: none; opacity: 1; } }
+
+  .dt-head {
+    position: relative; z-index: 2;
+    display: flex; align-items: flex-end; gap: 1.6rem;
+    margin-top: -150px; padding: 0 2rem;
+  }
+  .dt-poster {
+    flex: 0 0 170px; width: 170px; aspect-ratio: 2 / 3;
+    border-radius: 6px;
+    background: var(--surface-2) center / cover no-repeat;
+    box-shadow: 0 10px 30px rgba(0,0,0,.6);
+  }
+  .dt-titles { flex: 1 1 auto; min-width: 0; padding-bottom: .4rem; }
+  .dt-titles h1 {
+    margin: 0; font-size: 2.1rem; line-height: 1.15; font-weight: 700; color: #fff;
+    text-shadow: 0 2px 12px rgba(0,0,0,.5);
+  }
+  .dt-titles h1 .yr { font-size: 1.2rem; font-weight: 400; color: var(--text); margin-left: .4rem; }
+  .dt-alt { margin-top: .25rem; font-size: .85rem; color: var(--text-dim); }
+  .dt-meta {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem;
+    margin: .7rem 0 1rem; font-size: .92rem; color: var(--title);
+  }
+  .dt-meta .sep { color: var(--text-dim); }
+  .dt-chip {
+    padding: .1rem .45rem; border: 1px solid rgba(255,255,255,.25); border-radius: 3px;
+    font-size: .78rem; font-weight: 700;
+  }
+  .dt-actions { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
+
+  .dt-req {
+    display: none; align-items: center; gap: .5rem;
+    padding: .65rem 1.25rem;
+    background: var(--accent); color: #fff;
+    border: 0; border-radius: 6px;
+    font: inherit; font-size: .92rem; font-weight: 700; cursor: pointer;
+    box-shadow: 0 4px 14px rgba(107,92,231,.35);
+    transition: filter .15s ease, transform .15s ease;
+  }
+  body.can-request .dt-req { display: inline-flex; }
+  .dt-req:hover { filter: brightness(1.12); transform: translateY(-1px); }
+  .dt-req svg { width: 14px; height: 14px; fill: currentColor; }
+  .dt-req.done { background: var(--green); box-shadow: none; }
+  .dt-status { font-size: .85rem; color: var(--text-dim); }
+  .dt-status.ok { color: var(--green); }
+
+  .dt-scores { display: flex; gap: 1.4rem; align-self: flex-end; padding-bottom: .9rem; }
+  .dt-score { text-align: center; }
+  .dt-score b { display: block; font-size: 1.05rem; color: #fff; }
+  .dt-score span { font-size: .72rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: .05em; }
+
+  .dt-body {
+    display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 2.2rem;
+    padding: 2rem 2rem 2.4rem;
+  }
+  .dt-body > * > section { margin-bottom: 2rem; animation: au-rise .45s cubic-bezier(.2,.7,.2,1) var(--d, 0ms) both; }
+  .dt h2 { margin: 0 0 .8rem; font-size: 1.05rem; font-weight: 700; color: var(--title); }
+  .dt-desc { margin: 0; font-size: .95rem; line-height: 1.65; color: var(--text); }
+  .dt-desc.clamped { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+  .dt-more { margin-top: .4rem; padding: 0; background: none; border: 0; color: var(--blue); font: inherit; font-size: .85rem; cursor: pointer; }
+
+  .dt-genres { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: 1rem; }
+  .dt-genres span {
+    padding: .25rem .7rem; border-radius: 999px;
+    background: var(--surface); font-size: .8rem; color: var(--title);
+  }
+
+  .dt-trailer {
+    position: relative; width: 100%; max-width: 720px; aspect-ratio: 16 / 9;
+    border-radius: 8px; overflow: hidden; background: #000 center / cover no-repeat;
+    border: 0; padding: 0; cursor: pointer; display: block;
+  }
+  .dt-trailer::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.25); transition: background-color .2s ease; }
+  .dt-trailer:hover::after { background: rgba(0,0,0,.05); }
+  .dt-play {
+    position: absolute; left: 50%; top: 50%; z-index: 1;
+    width: 4.2rem; height: 4.2rem; margin: -2.1rem 0 0 -2.1rem;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 50%; background: rgba(255,255,255,.92);
+    box-shadow: 0 6px 24px rgba(0,0,0,.5);
+    transition: transform .2s cubic-bezier(.2,.7,.2,1);
+  }
+  .dt-trailer:hover .dt-play { transform: scale(1.1); }
+  .dt-play svg { width: 22px; height: 22px; margin-left: 4px; fill: #111; }
+  .dt-trailer iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
+  .dt-cast { display: flex; gap: 1.1rem; overflow-x: auto; scrollbar-width: thin; padding-bottom: .5rem; }
+  .dt-person { flex: 0 0 96px; text-align: center; }
+  .dt-person .face {
+    width: 86px; height: 86px; margin: 0 auto .5rem;
+    border-radius: 50%; background: var(--surface-2) center 20% / cover no-repeat;
+  }
+  .dt-person b { display: block; font-size: .8rem; line-height: 1.25; color: var(--title); }
+  .dt-person span { display: block; font-size: .72rem; line-height: 1.25; color: var(--text-dim); margin-top: .15rem; }
+
+  .dt-rel { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 1rem; }
+  .dt-rel-item { cursor: pointer; }
+  .dt-rel-item .poster { margin-bottom: .45rem; }
+  .dt-rel-item:hover .poster { transform: translateY(-3px); }
+  .dt-rel-item small { display: block; font-size: .68rem; font-weight: 700; color: var(--blue); text-transform: uppercase; letter-spacing: .04em; }
+  .dt-rel-item div.t { font-size: .8rem; line-height: 1.3; color: var(--title);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+  .dt-facts { background: var(--surface); border-radius: 8px; padding: .3rem 1.2rem; }
+  .dt-fact {
+    display: flex; justify-content: space-between; gap: 1rem;
+    padding: .75rem 0; border-bottom: 1px solid rgba(255,255,255,.06);
+    font-size: .88rem;
+  }
+  .dt-fact:last-child { border-bottom: 0; }
+  .dt-fact dt { font-size: .74rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-dim); padding-top: .1rem; }
+  .dt-fact dd { margin: 0; text-align: right; color: var(--title); }
+
+  .dt-links { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .dt-links a {
+    padding: .4rem .8rem; border-radius: 5px;
+    background: var(--surface); font-size: .8rem; font-weight: 600; color: var(--title);
+    border-left: 3px solid var(--c, var(--blue));
+    transition: background-color .15s ease;
+  }
+  .dt-links a:hover { background: var(--surface-2); }
+
+  .dt-loading { padding: 3rem 2rem; }
+  .dt-loading .skel-line { margin-bottom: .8rem; }
+
+  @media (max-width: 860px) {
+    .dt-bg { padding: 0; }
+    .dt { border-radius: 0; min-height: 100%; }
+    .dt-hero { height: 220px; }
+    .dt-head { flex-direction: column; align-items: flex-start; margin-top: -110px; padding: 0 1.2rem; gap: 1rem; }
+    .dt-poster { flex-basis: auto; width: 120px; }
+    .dt-scores { padding-top: 0; }
+    .dt-titles h1 { font-size: 1.6rem; }
+    .dt-body { grid-template-columns: 1fr; padding: 1.5rem 1.2rem 2rem; }
+  }
+
+  /* ---------- request picker (stacks above the detail panel) ---------- */
+
+  .rq-result {
+    display: flex; gap: .9rem; align-items: center;
+    width: 100%; margin: 0 0 .5rem; padding: .55rem .7rem;
+    background: var(--surface-2); color: inherit; text-align: left;
+    border: 2px solid transparent; border-radius: 6px;
+    font: inherit; cursor: pointer;
+    transition: border-color .15s ease, background-color .15s ease;
+  }
+  .rq-result:hover { background: #26354b; }
+  .rq-result.sel { border-color: var(--accent); }
+  .rq-poster { width: 40px; height: 60px; flex: 0 0 40px; border-radius: 3px; background: var(--surface) center / cover no-repeat; }
+  .rq-result .rt { font-size: .92rem; font-weight: 600; color: var(--title); }
+  .rq-result .rs { font-size: .78rem; color: var(--text-dim); }
+
+  .rq-seasons { margin-top: 1.1rem; }
+  .rq-seasons h4 { margin: 0 0 .6rem; font-size: .85rem; color: var(--title); }
+  .rq-season {
+    display: flex; align-items: center; gap: .7rem;
+    padding: .55rem .2rem; border-top: 1px solid rgba(255,255,255,.07);
+    font-size: .9rem; color: var(--title); cursor: pointer;
+  }
+  .rq-season.all { border-top: 0; font-weight: 700; }
+  .rq-season .eps { margin-left: auto; font-size: .78rem; color: var(--text-dim); }
+  .rq-season input { width: 1.05rem; height: 1.05rem; accent-color: var(--accent); cursor: pointer; }
+  .rq-manual { width: 100%; height: 2.4rem; margin-top: .4rem; padding: 0 .8rem;
+    background: var(--surface-2); color: var(--title); border: 0; border-radius: var(--radius); font: inherit; }
+
+  .rq-foot { display: flex; justify-content: flex-end; align-items: center; gap: .6rem; margin-top: 1.3rem; }
+  .rq-foot .modal-close { margin: 0; }
+  .rq-send {
+    padding: .55rem 1.4rem; background: var(--accent); color: #fff;
+    border: 0; border-radius: 6px; font: inherit; font-weight: 700; cursor: pointer;
+  }
+  .rq-send:disabled { background: var(--surface-2); color: var(--text-dim); cursor: default; }
+  .rq-msg { margin-right: auto; font-size: .82rem; color: var(--text-dim); }
+  .rq-msg.ok { color: var(--green); }
+  .rq-msg.err { color: var(--red); }
 
   .modal-bg {
     position: fixed; inset: 0; z-index: 50;
@@ -279,38 +486,6 @@
     margin: 0 0 .3rem; font-size: 1.05rem; color: var(--title);
   }
   .modal .hint { margin: 0 0 1.1rem; font-size: .85rem; color: var(--text-dim); }
-
-  .result {
-    display: flex; gap: .9rem; align-items: center;
-    padding: .65rem 0; border-top: 1px solid rgba(255,255,255,.07);
-  }
-  .result img {
-    width: 42px; height: 63px; flex: 0 0 42px;
-    object-fit: cover; border-radius: 3px; background: var(--surface-2);
-  }
-  .result .meta { flex: 1 1 auto; min-width: 0; }
-  .result .rt { font-size: .92rem; font-weight: 600; color: var(--title); }
-  .result .rs { font-size: .78rem; color: var(--text-dim); }
-
-  .req-btn {
-    flex: 0 0 auto; padding: .4rem 1rem;
-    background: var(--blue); color: #06131f;
-    border: 0; border-radius: var(--radius);
-    font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer;
-  }
-  .req-btn:hover { filter: brightness(1.1); }
-  .req-btn:disabled { background: var(--surface-2); color: var(--text-dim); cursor: default; filter: none; }
-
-  .season {
-    flex: 0 0 3.6rem; width: 3.6rem; height: 2rem;
-    margin-right: .5rem; padding: 0 .4rem;
-    background: var(--surface-2); color: var(--title);
-    border: 0; border-radius: var(--radius);
-    font: inherit; font-size: .82rem; text-align: center;
-  }
-  .season::placeholder { color: var(--text-dim); }
-  .season-select { flex: 0 0 8.2rem; width: 8.2rem; text-align: left; cursor: pointer; }
-  .season-select option { background: var(--surface); color: var(--title); }
 
   .modal-close {
     display: block; margin: 1.2rem 0 0 auto; padding: .45rem 1.2rem;
@@ -411,6 +586,7 @@
   var searchPage = 1, searchItems = [], listPage = 1, listItems = [], listKey = null;
   var debounce = null;
   var renderedCount = 0;   // cards in the current grid, so "Load more" only animates new ones
+  var known = {};          // AniList id -> the card's media object, so the detail panel opens instantly
 
   function esc(v) {
     return String(v == null ? '' : v)
@@ -429,7 +605,9 @@
   var MAG  = '<svg class="lead" viewBox="0 0 16 16"><path d="M11 6.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0zm-.4 5.2a6.5 6.5 0 1 1 1.1-1.1l3.1 3.1-1.1 1.1-3.1-3.1z"/></svg>';
   var LEFT  = '<svg viewBox="0 0 9 13"><path d="M8 0L9 1.4 3.3 6.5 9 11.6 8 13 .7 6.5z"/></svg>';
   var RIGHT = '<svg viewBox="0 0 9 13"><path d="M1 0L0 1.4l5.7 5.1L0 11.6 1 13l7.3-6.5z"/></svg>';
-  var PLUS  = '<svg viewBox="0 0 13 13"><path d="M5.5 0h2v5.5H13v2H7.5V13h-2V7.5H0v-2h5.5z"/></svg>';
+  var CLOSE = '<svg viewBox="0 0 14 14"><path d="M1.4 0L7 5.6 12.6 0 14 1.4 8.4 7 14 12.6 12.6 14 7 8.4 1.4 14 0 12.6 5.6 7 0 1.4z"/></svg>';
+  var PLAY  = '<svg viewBox="0 0 22 22"><path d="M3 1l18 10L3 21z"/></svg>';
+  var DOWN  = '<svg viewBox="0 0 14 14"><path d="M6 0h2v8.2l2.8-2.8 1.4 1.4L7 12 1.8 6.8l1.4-1.4L6 8.2zM0 12h14v2H0z"/></svg>';
 
   function selectField(label, id, options, placeholder) {
     var html = '<div class="field"><label for="' + id + '">' + esc(label) + '</label>';
@@ -521,18 +699,16 @@
       score = '<span class="score ' + cls + '">' + m.averageScore + '%</span>';
     }
 
+    if (m.id) { known[m.id] = m; }
+
+    // A plain click opens the detail panel; the href stays so ctrl/middle-click still reach AniList.
     var anim = typeof delay === 'number';
     var html = '<a class="card ' + (anim ? 'anim' : 'static') + '"' +
                (anim ? ' style="--d:' + Math.round(delay) + 'ms"' : '') +
+               ' data-id="' + esc(m.id) + '"' +
                ' href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(title) + '">';
     html += '<div class="poster"><div class="poster-img"' + (cover ? ' data-src="' + esc(cover) + '"' : '') + '></div>';
     html += score;
-    var names = [];
-    if (m.title) { names = [m.title.english, m.title.romaji, m.title.native]; }
-    names = names.filter(Boolean);
-    if (!names.length) { names = [title]; }
-    html += '<button class="req" title="Request on Seerr" aria-label="Request" data-titles="' +
-            esc(JSON.stringify(names)) + '">' + PLUS + '</button>';
     html += '</div>';
     html += '<div class="title">' + dot + esc(title) + '</div>';
     html += '<div class="sub">' + subtitle(m) + '</div>';
@@ -872,109 +1048,6 @@
     });
   }
 
-  function statusText(r) {
-    var info = r.mediaInfo || {};
-    switch (info.status) {
-      case 5: case 4: return 'Available';
-      case 3: return 'Processing';
-      case 2: return 'Requested';
-      default: return null;
-    }
-  }
-
-  /* A dropdown needs the real season list, which the documented proxy does not provide.
-     Probe a few likely detail routes once; if none answer, fall back to a number box. */
-  var SEASON_PATHS = ['/tv/', '/media/tv/', '/details/tv/'];
-  var seasonPath;          // undefined = untried, null = unsupported
-  var seasonCache = {};
-
-  /* Season objects carry seasonNumber on some builds; on others the number only appears
-     as a string in "name". Take whichever is there, and keep the episode count for the label. */
-  function parseSeasons(data) {
-    var list = (data && data.seasons) || [];
-
-    return list.map(function (x) {
-      if (!x) { return null; }
-
-      var n = typeof x.seasonNumber === 'number' ? x.seasonNumber : parseInt(x.name, 10);
-      if (isNaN(n) || n <= 0) { return null; }   // 0 is specials
-
-      return { number: n, episodes: typeof x.episodeCount === 'number' ? x.episodeCount : null };
-    }).filter(Boolean);
-  }
-
-  function fetchSeasons(id) {
-    if (seasonPath === null) { return Promise.resolve(null); }
-    if (seasonCache[id]) { return Promise.resolve(seasonCache[id]); }
-
-    function tryPath(i) {
-      if (seasonPath) {
-        return je(seasonPath + id).then(parseSeasons, function () { return null; });
-      }
-      if (i >= SEASON_PATHS.length) { seasonPath = null; return Promise.resolve(null); }
-
-      return je(SEASON_PATHS[i] + id).then(function (data) {
-        var seasons = parseSeasons(data);
-        if (seasons.length) { seasonPath = SEASON_PATHS[i]; return seasons; }
-        return tryPath(i + 1);
-      }, function () {
-        return tryPath(i + 1);
-      });
-    }
-
-    return tryPath(0).then(function (seasons) {
-      if (seasons && seasons.length) { seasonCache[id] = seasons; }
-      return seasons;
-    });
-  }
-
-  /* Swap a row's number box for a dropdown once its seasons are known. */
-  function upgradeSeasonPicker(row, id) {
-    var input = row.querySelector('.season');
-    if (!input) { return; }
-
-    fetchSeasons(id).then(function (seasons) {
-      if (!seasons || !seasons.length || !input.parentNode) { return; }
-
-      var select = document.createElement('select');
-      select.className = 'season season-select';
-      select.title = 'Which seasons to request';
-      select.innerHTML = '<option value="">All seasons</option>' +
-        seasons.map(function (s2) {
-          var label = 'Season ' + s2.number + (s2.episodes ? ' (' + s2.episodes + ')' : '');
-          return '<option value="' + s2.number + '">' + esc(label) + '</option>';
-        }).join('');
-
-      input.parentNode.replaceChild(select, input);
-    }).catch(function () { /* keep the number box */ });
-  }
-
-  function resultRow(r) {
-    var title = r.title || r.name || r.originalTitle || r.originalName || 'Untitled';
-    var date = r.releaseDate || r.firstAirDate || '';
-    var year = date ? String(date).slice(0, 4) : '';
-    var type = r.mediaType === 'tv' ? 'TV' : (r.mediaType === 'movie' ? 'Movie' : '');
-    var poster = r.posterPath ? 'https://image.tmdb.org/t/p/w154' + r.posterPath : '';
-    var already = statusText(r);
-
-    var html = '<div class="result">';
-    html += poster ? '<img src="' + esc(poster) + '" alt="">' : '<img alt="">';
-    html += '<div class="meta"><div class="rt">' + esc(title) + '</div>';
-    html += '<div class="rs">' + esc([type, year, already].filter(Boolean).join(' · ')) + '</div></div>';
-
-    if (already) {
-      html += '<button class="req-btn" disabled>' + esc(already) + '</button>';
-    } else {
-      if (r.mediaType === 'tv') {
-        html += '<input class="season" type="number" min="1" max="99" placeholder="All" ' +
-                'title="Season number, or leave blank for all seasons">';
-      }
-      html += '<button class="req-btn" data-id="' + esc(r.id) + '" data-type="' + esc(r.mediaType) + '">Request</button>';
-    }
-    html += '</div>';
-    return html;
-  }
-
   function openModal(inner) {
     var bg = document.createElement('div');
     bg.className = 'modal-bg';
@@ -1011,11 +1084,10 @@
     return out;
   }
 
-  function searchVariants(variants, index, found) {
+  function searchVariants(variants, index) {
     index = index || 0;
-    found = found || [];
-    if (index >= variants.length || found.length) {
-      return Promise.resolve({ results: found, used: variants[index - 1] });
+    if (index >= variants.length) {
+      return Promise.resolve({ results: [], used: null });
     }
 
     return je('/search?query=' + encodeURIComponent(variants[index]) + '&page=1&language=en')
@@ -1023,19 +1095,450 @@
         var results = (res && (res.results || res.Results)) || [];
         results = results.filter(function (r) { return r.mediaType === 'tv' || r.mediaType === 'movie'; });
         if (results.length) { return { results: results.slice(0, 8), used: variants[index] }; }
-        return searchVariants(variants, index + 1, found);
+        return searchVariants(variants, index + 1);
       });
   }
 
-  function requestFlow(names) {
-    var variants = queryVariants(names);
-    var label = (names && names[0]) || 'Request';
+  /* ---------- shared helpers for the panel ---------- */
 
-    var bg = openModal('<h3>' + esc(label) + '</h3><p class="hint">Searching Seerr…</p>');
+  var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var STATUS_LABEL = { FINISHED: 'Finished', RELEASING: 'Airing', NOT_YET_RELEASED: 'Not Yet Aired',
+                       CANCELLED: 'Cancelled', HIATUS: 'Hiatus' };
+  var COUNTRY = { JP: 'Japan', CN: 'China', KR: 'South Korea', TW: 'Taiwan' };
+
+  function mediaTitle(m) {
+    return (m && m.title && (m.title.english || m.title.romaji)) || 'Untitled';
+  }
+
+  function mediaNames(m) {
+    var t = (m && m.title) || {};
+    var names = [t.english, t.romaji, t.native].filter(Boolean);
+    return names.length ? names : [mediaTitle(m)];
+  }
+
+  function fuzzyDate(d) {
+    if (!d || !d.year) { return null; }
+    if (!d.month) { return String(d.year); }
+    return MONTHS[d.month - 1] + ' ' + (d.day ? d.day + ', ' : '') + d.year;
+  }
+
+  function compact(n) {
+    if (typeof n !== 'number') { return null; }
+    if (n >= 1e6) { return (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M'; }
+    if (n >= 1e3) { return (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K'; }
+    return String(n);
+  }
+
+  function relTime(unix) {
+    var days = Math.round((unix * 1000 - Date.now()) / 86400000);
+    if (days <= 0) { return 'today'; }
+    if (days === 1) { return 'tomorrow'; }
+    return 'in ' + days + ' days';
+  }
+
+  // A style attribute that sets a background image; the URL is percent-escaped for CSS
+  // and the whole attribute HTML-escaped, so a hostile URL cannot break out of either.
+  function bgStyle(url) {
+    if (!url) { return ''; }
+    var safe = String(url).replace(/['"\\()\s]/g, function (c) {
+      return '%' + ('0' + c.charCodeAt(0).toString(16)).slice(-2);
+    });
+    return ' style="' + esc("background-image:url('" + safe + "')") + '"';
+  }
+
+  function httpUrl(u) {
+    return /^https?:\/\//i.test(String(u || '')) ? String(u) : null;
+  }
+
+  // AniList descriptions are plain text with a few <br>/<i> tags and entities.
+  // Parse to text (DOMParser runs no scripts), then escape and keep the line breaks.
+  function cleanDescription(raw) {
+    if (!raw) { return ''; }
+    var text = String(raw).replace(/<br\s*\/?>/gi, '\n');
+    text = new DOMParser().parseFromString(text, 'text/html').body.textContent || '';
+    return esc(text.replace(/\n{3,}/g, '\n\n').trim()).replace(/\n/g, '<br>');
+  }
+
+  function trailerOf(m) {
+    var t = m && m.trailer;
+    if (!t || !t.id || !/^[\w-]+$/.test(t.id)) { return null; }
+    if (t.site === 'youtube') {
+      return { src: 'https://www.youtube-nocookie.com/embed/' + t.id + '?autoplay=1&rel=0',
+               thumb: 'https://i.ytimg.com/vi/' + t.id + '/hqdefault.jpg' };
+    }
+    if (t.site === 'dailymotion') {
+      return { src: 'https://www.dailymotion.com/embed/video/' + t.id + '?autoplay=1',
+               thumb: httpUrl(t.thumbnail) };
+    }
+    return null;
+  }
+
+  /* ---------- detail panel ---------- */
+
+  var detail = null;        // { bg, dt, id, media }
+  var seerrLookups = {};    // AniList id -> promise of the Seerr search, shared by status line and picker
+
+  function openDetails(id) {
+    id = parseInt(id, 10);
+    if (!id) { return; }
+
+    if (!detail) {
+      var bg = document.createElement('div');
+      bg.className = 'dt-bg';
+      bg.innerHTML = '<div class="dt" role="dialog" aria-modal="true"></div>';
+      bg.addEventListener('click', function (e) { if (e.target === bg) { closeDetails(); } });
+      document.body.appendChild(bg);
+      document.body.classList.add('locked');
+      detail = { bg: bg, dt: bg.querySelector('.dt') };
+    } else {
+      // Switching to a related title: replay the panel's entrance.
+      detail.dt.style.animation = 'none';
+      void detail.dt.offsetHeight;
+      detail.dt.style.animation = '';
+    }
+
+    var m = known[id] || { id: id };
+    detail.id = id;
+    detail.media = m;
+    detail.bg.scrollTop = 0;
+    renderDetails(m, true);
+
+    get('/DiscoverDetails?id=' + id).then(function (json) {
+      if (!detail || detail.id !== id) { return; }
+      var full = json && json.data && json.data.Media;
+      if (!full) { return detailsFailed(); }
+      known[id] = full;
+      detail.media = full;
+      renderDetails(full, false);
+    }).catch(function () {
+      if (detail && detail.id === id) { detailsFailed(); }
+    });
+  }
+
+  function closeDetails() {
+    if (!detail) { return; }
+    var bg = detail.bg;
+    detail = null;
+    bg.classList.add('closing');
+    setTimeout(function () { bg.remove(); }, 220);
+    document.body.classList.remove('locked');
+  }
+
+  function detailsFailed() {
+    var body = detail.dt.querySelector('.dt-body');
+    if (body) {
+      body.innerHTML = '<div class="state" style="grid-column:1/-1">Could not load details from AniList. ' +
+                       'It may be rate limited; try again in a minute.</div>';
+    }
+  }
+
+  function renderDetails(m, partial) {
+    var title = mediaTitle(m);
+    var cover = (m.coverImage && (m.coverImage.extraLarge || m.coverImage.large)) || '';
+    var year = m.seasonYear || (m.startDate && m.startDate.year) || '';
+
+    var html = '<button class="dt-close" aria-label="Close">' + CLOSE + '</button>';
+
+    // Hero: the banner, or a blurred cover while the banner isn't known (or doesn't exist).
+    var heroUrl = m.bannerImage || cover;
+    html += '<div class="dt-hero-wrap"><div class="dt-hero' + (m.bannerImage ? '' : ' blurred') + '"' +
+            bgStyle(heroUrl) + '></div></div>';
+
+    // Header: poster, title, meta line, request button, scores.
+    html += '<div class="dt-head"><div class="dt-poster"' + bgStyle(cover) + '></div>';
+    html += '<div class="dt-titles"><h1>' + esc(title) +
+            (year ? '<span class="yr">(' + esc(year) + ')</span>' : '') + '</h1>';
+
+    var alt = [];
+    if (m.title && m.title.romaji && m.title.romaji !== title) { alt.push(m.title.romaji); }
+    if (m.title && m.title.native) { alt.push(m.title.native); }
+    if (alt.length) { html += '<div class="dt-alt">' + esc(alt.join(' · ')) + '</div>'; }
+
+    var meta = [];
+    if (m.format) { meta.push('<span class="dt-chip">' + esc(FORMAT_LABEL[m.format] || titleCase(m.format)) + '</span>'); }
+    if (m.episodes && m.format !== 'MOVIE') { meta.push(esc(m.episodes + ' episode' + (m.episodes === 1 ? '' : 's'))); }
+    if (m.duration) { meta.push(esc(m.duration + (m.format === 'MOVIE' ? ' min' : ' min episodes'))); }
+    if (m.genres && m.genres.length) { meta.push(esc(m.genres.slice(0, 4).join(', '))); }
+    html += '<div class="dt-meta">' + meta.join('<span class="sep">·</span>') + '</div>';
+
+    html += '<div class="dt-actions"><button class="dt-req">' + DOWN + '<span>Request</span></button>' +
+            '<span class="dt-status"></span></div>';
+    html += '</div>';
+
+    var scores = [];
+    if (typeof m.averageScore === 'number') { scores.push(['Score', m.averageScore + '%']); }
+    if (typeof m.popularity === 'number') { scores.push(['Members', compact(m.popularity)]); }
+    if (typeof m.favourites === 'number') { scores.push(['Favourites', compact(m.favourites)]); }
+    if (scores.length) {
+      html += '<div class="dt-scores">' + scores.map(function (s) {
+        return '<div class="dt-score"><b>' + esc(s[1]) + '</b><span>' + esc(s[0]) + '</span></div>';
+      }).join('') + '</div>';
+    }
+    html += '</div>';
+
+    html += partial ? detailsSkeleton() : detailsBody(m);
+
+    detail.dt.innerHTML = html;
+    wireDetails(m, partial);
+  }
+
+  function detailsSkeleton() {
+    return '<div class="dt-body"><div>' +
+           '<div class="skel-line" style="width:30%;height:1rem"></div>' +
+           '<div class="skel-line"></div><div class="skel-line"></div><div class="skel-line" style="width:80%"></div>' +
+           '<div class="skel-line" style="width:100%;max-width:720px;height:auto;aspect-ratio:16/9;margin-top:2rem"></div>' +
+           '</div><div><div class="skel-line" style="height:22rem;border-radius:8px"></div></div></div>';
+  }
+
+  function detailsBody(m) {
+    var d = 0;
+    function section(title, inner) {
+      d += 70;
+      return '<section style="--d:' + d + 'ms">' + (title ? '<h2>' + esc(title) + '</h2>' : '') + inner + '</section>';
+    }
+
+    var main = '';
+
+    var desc = cleanDescription(m.description);
+    var long = desc.length > 650;
+    var overview = desc ? '<p class="dt-desc' + (long ? ' clamped' : '') + '">' + desc + '</p>' +
+                          (long ? '<button class="dt-more">Read more</button>' : '')
+                        : '<p class="dt-desc">No synopsis on AniList yet.</p>';
+    if (m.genres && m.genres.length) {
+      overview += '<div class="dt-genres">' + m.genres.map(function (g) {
+        return '<span>' + esc(g) + '</span>';
+      }).join('') + '</div>';
+    }
+    main += section('Overview', overview);
+
+    var trailer = trailerOf(m);
+    if (trailer) {
+      main += section('Trailer', '<button class="dt-trailer" aria-label="Play trailer"' + bgStyle(trailer.thumb) + '>' +
+                                 '<span class="dt-play">' + PLAY + '</span></button>');
+    }
+
+    var cast = (m.characters && m.characters.edges) || [];
+    if (cast.length) {
+      main += section('Cast', '<div class="dt-cast">' + cast.map(function (e) {
+        var ch = e.node || {};
+        var va = (e.voiceActors || [])[0];
+        var chName = (ch.name && ch.name.full) || '';
+        if (va) {
+          return '<div class="dt-person"><div class="face"' + bgStyle(va.image && va.image.medium) + '></div>' +
+                 '<b>' + esc(va.name && va.name.full) + '</b><span>' + esc(chName) + ' (voice)</span></div>';
+        }
+        return '<div class="dt-person"><div class="face"' + bgStyle(ch.image && ch.image.medium) + '></div>' +
+               '<b>' + esc(chName) + '</b><span>' + esc(titleCase(e.role)) + '</span></div>';
+      }).join('') + '</div>');
+    }
+
+    var related = ((m.relations && m.relations.edges) || []).filter(function (e) {
+      return e.node && e.node.type === 'ANIME';
+    });
+    if (related.length) {
+      main += section('Related', '<div class="dt-rel">' + related.map(function (e) {
+        var n = e.node;
+        known[n.id] = known[n.id] || n;
+        var c = (n.coverImage && n.coverImage.large) || '';
+        return '<div class="dt-rel-item" data-id="' + esc(n.id) + '" tabindex="0">' +
+               '<div class="poster"><div class="poster-img"' + (c ? ' data-src="' + esc(c) + '"' : '') + '></div></div>' +
+               '<small>' + esc(titleCase(e.relationType)) + '</small>' +
+               '<div class="t">' + esc(mediaTitle(n)) + '</div></div>';
+      }).join('') + '</div>');
+    }
+
+    var facts = [];
+    function fact(label, value) { if (value) { facts.push([label, value]); } }
+    fact('Status', STATUS_LABEL[m.status] || titleCase(m.status));
+    if (m.nextAiringEpisode && m.nextAiringEpisode.airingAt) {
+      fact('Next Episode', 'Ep ' + m.nextAiringEpisode.episode + ' · ' + relTime(m.nextAiringEpisode.airingAt));
+    }
+    fact('Format', m.format && (FORMAT_LABEL[m.format] || titleCase(m.format)));
+    fact('Episodes', m.episodes && String(m.episodes));
+    fact('Episode Length', m.duration && m.duration + ' min');
+    fact('First Aired', fuzzyDate(m.startDate));
+    fact('Last Aired', m.status === 'FINISHED' ? fuzzyDate(m.endDate) : null);
+    fact('Season', m.season && m.seasonYear && titleCase(m.season) + ' ' + m.seasonYear);
+    fact('Studio', m.studios && m.studios.nodes && m.studios.nodes.map(function (s) { return s.name; }).join(', '));
+    fact('Source', m.source && titleCase(m.source));
+    fact('Country', COUNTRY[m.countryOfOrigin] || m.countryOfOrigin);
+
+    var aside = section(null, '<dl class="dt-facts">' + facts.map(function (f) {
+      return '<div class="dt-fact"><dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd></div>';
+    }).join('') + '</dl>');
+
+    // Streaming sites first, then the rest; AniList itself last.
+    var links = (m.externalLinks || []).filter(function (l) { return httpUrl(l.url); });
+    links.sort(function (a, b) { return (b.type === 'STREAMING') - (a.type === 'STREAMING'); });
+    links.push({ site: 'AniList', url: m.siteUrl || ('https://anilist.co/anime/' + m.id), color: '#3db4f2' });
+    aside += section('Where to Watch & Links', '<div class="dt-links">' + links.map(function (l) {
+      var color = /^#[0-9a-f]{3,8}$/i.test(l.color || '') ? ' style="--c:' + l.color + '"' : '';
+      return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener noreferrer"' + color + '>' + esc(l.site) + '</a>';
+    }).join('') + '</div>');
+
+    return '<div class="dt-body"><div>' + main + '</div><aside>' + aside + '</aside></div>';
+  }
+
+  function wireDetails(m, partial) {
+    var dt = detail.dt;
+    dt.querySelector('.dt-close').addEventListener('click', closeDetails);
+    dt.querySelector('.dt-req').addEventListener('click', function () { openRequest(detail.media); });
+
+    if (partial) { return; }
+
+    loadPosters(dt);
+
+    var more = dt.querySelector('.dt-more');
+    if (more) {
+      more.addEventListener('click', function () {
+        var p = dt.querySelector('.dt-desc');
+        var open = p.classList.toggle('clamped');
+        more.textContent = open ? 'Read more' : 'Show less';
+      });
+    }
+
+    var trailerBtn = dt.querySelector('.dt-trailer');
+    if (trailerBtn) {
+      trailerBtn.addEventListener('click', function () {
+        var t = trailerOf(m);
+        if (!t || trailerBtn.querySelector('iframe')) { return; }
+        trailerBtn.innerHTML = '<iframe src="' + esc(t.src) + '" title="Trailer" ' +
+          'allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
+      });
+    }
+
+    Array.prototype.forEach.call(dt.querySelectorAll('.dt-rel-item'), function (el) {
+      function go() { openDetails(el.getAttribute('data-id')); }
+      el.addEventListener('click', go);
+      el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { go(); } });
+    });
+
+    showSeerrStatus(m);
+  }
+
+  /* ---------- Seerr: status line + request picker ---------- */
+
+  function findSeerr(m) {
+    if (!seerrLookups[m.id]) {
+      var variants = queryVariants(mediaNames(m));
+      var p = searchVariants(variants).then(function (res) {
+        res.variants = variants;
+        res.results = preferType(res.results, m);
+        return res;
+      });
+      p.catch(function () { delete seerrLookups[m.id]; });
+      seerrLookups[m.id] = p;
+    }
+    return seerrLookups[m.id];
+  }
+
+  // Put the entries whose type fits the AniList format first (a movie for MOVIE, a series otherwise).
+  function preferType(results, m) {
+    var want = m.format === 'MOVIE' ? 'movie' : 'tv';
+    return results.filter(function (r) { return r.mediaType === want; })
+      .concat(results.filter(function (r) { return r.mediaType !== want; }));
+  }
+
+  var MEDIA_STATUS = { 2: 'Requested', 3: 'Processing', 4: 'Partially available', 5: 'Available' };
+
+  function showSeerrStatus(m) {
+    if (!seerr.ready) { return; }
+    findSeerr(m).then(function (res) {
+      if (!detail || detail.media !== m) { return; }
+      var top = res.results[0];
+      var st = top && top.mediaInfo && top.mediaInfo.status;
+      var el = detail.dt.querySelector('.dt-status');
+      if (!el || !MEDIA_STATUS[st]) { return; }
+      el.textContent = MEDIA_STATUS[st] + ' on your server';
+      el.classList.toggle('ok', st === 4 || st === 5);
+    }).catch(function () { /* the picker reports errors when opened */ });
+  }
+
+  /* Season objects carry seasonNumber on some builds; on others the number only appears
+     as a string in "name". Seerr's per-season status lives in mediaInfo.seasons. */
+  function parseSeasons(data) {
+    var list = (data && data.seasons) || [];
+    var status = {};
+    ((data && data.mediaInfo && data.mediaInfo.seasons) || []).forEach(function (s) {
+      if (s && typeof s.seasonNumber === 'number') { status[s.seasonNumber] = s.status; }
+    });
+
+    return list.map(function (x) {
+      if (!x) { return null; }
+
+      var n = typeof x.seasonNumber === 'number' ? x.seasonNumber : parseInt(x.name, 10);
+      if (isNaN(n) || n <= 0) { return null; }   // 0 is specials
+
+      return { number: n, episodes: typeof x.episodeCount === 'number' ? x.episodeCount : null,
+               status: status[n] || 0 };
+    }).filter(Boolean);
+  }
+
+  /* The documented proxy has no season list, so probe a few likely detail routes once;
+     if none answer, the picker falls back to typing season numbers. */
+  var SEASON_PATHS = ['/tv/', '/media/tv/', '/details/tv/'];
+  var seasonPath;          // undefined = untried, null = unsupported
+  var seasonCache = {};
+
+  function fetchSeasons(id) {
+    if (seasonPath === null) { return Promise.resolve(null); }
+    if (seasonCache[id]) { return Promise.resolve(seasonCache[id]); }
+
+    function tryPath(i) {
+      if (seasonPath) {
+        return je(seasonPath + id).then(parseSeasons, function () { return null; });
+      }
+      if (i >= SEASON_PATHS.length) { seasonPath = null; return Promise.resolve(null); }
+
+      return je(SEASON_PATHS[i] + id).then(function (data) {
+        var seasons = parseSeasons(data);
+        if (seasons.length) { seasonPath = SEASON_PATHS[i]; return seasons; }
+        return tryPath(i + 1);
+      }, function () {
+        return tryPath(i + 1);
+      });
+    }
+
+    return tryPath(0).then(function (seasons) {
+      if (seasons && seasons.length) { seasonCache[id] = seasons; }
+      return seasons;
+    });
+  }
+
+  // "1, 3-5" -> [1, 3, 4, 5]
+  function parseSeasonList(text) {
+    var out = [];
+    String(text || '').split(/[\s,]+/).forEach(function (part) {
+      var range = /^(\d+)-(\d+)$/.exec(part);
+      var a = range ? +range[1] : parseInt(part, 10);
+      var b = range ? +range[2] : a;
+      for (var n = a; n <= b && n <= 99; n++) {
+        if (n > 0 && out.indexOf(n) === -1) { out.push(n); }
+      }
+    });
+    return out.sort(function (x, y) { return x - y; });
+  }
+
+  function resultButton(r, i) {
+    var title = r.title || r.name || r.originalTitle || r.originalName || 'Untitled';
+    var date = r.releaseDate || r.firstAirDate || '';
+    var type = r.mediaType === 'tv' ? 'Series' : 'Movie';
+    var poster = r.posterPath ? 'https://image.tmdb.org/t/p/w154' + r.posterPath : '';
+    var st = MEDIA_STATUS[r.mediaInfo && r.mediaInfo.status];
+    return '<button class="rq-result" data-i="' + i + '">' +
+           '<div class="rq-poster"' + bgStyle(poster) + '></div>' +
+           '<div><div class="rt">' + esc(title) + '</div>' +
+           '<div class="rs">' + esc([type, String(date).slice(0, 4), st].filter(Boolean).join(' · ')) + '</div></div>' +
+           '</button>';
+  }
+
+  function openRequest(m) {
+    var title = mediaTitle(m);
+    var bg = openModal('<h3>Request ' + esc(title) + '</h3><p class="hint">Finding it on Seerr…</p>');
     var modal = bg.querySelector('.modal');
 
     function problem(message) {
-      modal.innerHTML = '<h3>' + esc(label) + '</h3><p class="hint">' + esc(message) + '</p>' +
+      modal.innerHTML = '<h3>Request ' + esc(title) + '</h3><p class="hint">' + esc(message) + '</p>' +
         '<button class="modal-close">Close</button>';
       modal.querySelector('.modal-close').addEventListener('click', function () { bg.remove(); });
     }
@@ -1044,93 +1547,221 @@
       problem('Not signed in to Jellyfin from this page, so requests are unavailable.');
       return;
     }
-    if (!variants.length) {
-      problem('No usable title to search for.');
-      return;
-    }
 
-    searchVariants(variants).then(function (res) {
+    findSeerr(m).then(function (res) {
       var results = res.results;
-
-      var html = '<h3>' + esc(label) + '</h3>';
       if (!results.length) {
-        html += '<p class="hint">Seerr found nothing for: ' + esc(variants.join(', ')) + '</p>';
-      } else {
-        html += '<p class="hint">Matched on &ldquo;' + esc(res.used) + '&rdquo;. ' +
-                'Pick the right entry; for a series, set a season number or leave it blank for all.</p>';
-        html += results.map(resultRow).join('');
+        problem('Seerr found nothing for: ' + (res.variants || []).join(', '));
+        return;
       }
-      html += '<button class="modal-close">Close</button>';
+
+      var html = '<h3>Request ' + esc(title) + '</h3>';
+      html += '<p class="hint">' + (results.length > 1
+        ? 'Seerr matched these on &ldquo;' + esc(res.used) + '&rdquo;. Pick the right one.'
+        : 'Matched on Seerr as:') + '</p>';
+      html += '<div class="rq-list">' + results.map(resultButton).join('') + '</div>';
+      html += '<div class="rq-seasons"></div>';
+      html += '<div class="rq-foot"><span class="rq-msg"></span>' +
+              '<button class="modal-close">Cancel</button><button class="rq-send">Request</button></div>';
       modal.innerHTML = html;
+
+      var seasonsEl = modal.querySelector('.rq-seasons');
+      var send = modal.querySelector('.rq-send');
+      var msg = modal.querySelector('.rq-msg');
+      var picked = 0;
+      var pick = null;   // function returning the request body's seasons, or null when nothing is chosen
 
       modal.querySelector('.modal-close').addEventListener('click', function () { bg.remove(); });
 
-      Array.prototype.forEach.call(modal.querySelectorAll('.result'), function (row) {
-        var btn = row.querySelector('.req-btn[data-type="tv"]');
-        if (btn) { upgradeSeasonPicker(row, btn.getAttribute('data-id')); }
-      });
+      function say(text, cls) {
+        msg.textContent = text || '';
+        msg.className = 'rq-msg' + (cls ? ' ' + cls : '');
+      }
 
-      Array.prototype.forEach.call(modal.querySelectorAll('.req-btn:not([disabled])'), function (b) {
-        b.addEventListener('click', function () {
-          var type = b.getAttribute('data-type');
-          var id = parseInt(b.getAttribute('data-id'), 10);
-
-          var seasonControl = b.parentNode.querySelector('.season');
-          var season = seasonControl ? parseInt(seasonControl.value, 10) : NaN;
-          var wanted = isNaN(season) ? null : season;
-
-          b.disabled = true;
-          b.textContent = 'Sending…';
-
-          function send(body) {
-            return je('/request', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(body)
-            });
-          }
-
-          var base = { mediaType: type, mediaId: id };
-          var attempts;
-
-          if (type !== 'tv') {
-            attempts = [base];
-          } else if (wanted) {
-            // An explicit season. Array form first, since that is what Seerr documents.
-            attempts = [Object.assign({ seasons: [wanted] }, base),
-                        Object.assign({ seasons: wanted }, base)];
-          } else {
-            // Seerr rejects a TV request that does not say which seasons to fetch.
-            attempts = [Object.assign({ seasons: 'all' }, base),
-                        Object.assign({ seasons: [1] }, base),
-                        base];
-          }
-
-          (function attempt(i) {
-            send(attempts[i]).then(function () {
-              b.textContent = wanted ? 'Requested S' + wanted : 'Requested';
-            }).catch(function (err) {
-              console.log('[Discover] Request attempt ' + (i + 1) + ' failed:', err && err.message);
-              if (i + 1 < attempts.length) { attempt(i + 1); return; }
-              b.textContent = 'Failed';
-            });
-          })(0);
+      function select(i) {
+        picked = i;
+        var r = results[i];
+        Array.prototype.forEach.call(modal.querySelectorAll('.rq-result'), function (b) {
+          b.classList.toggle('sel', +b.getAttribute('data-i') === i);
         });
+        say('');
+        seasonsEl.innerHTML = '';
+        pick = null;
+
+        var st = r.mediaInfo && r.mediaInfo.status;
+        if (r.mediaType !== 'tv') {
+          var done = st >= 2;
+          send.disabled = done;
+          send.textContent = done ? MEDIA_STATUS[st] : 'Request movie';
+          pick = function () { return undefined; };
+          return;
+        }
+
+        if (st === 5) {
+          send.disabled = true;
+          send.textContent = 'Available';
+          return;
+        }
+
+        send.disabled = true;
+        send.textContent = 'Request';
+        seasonsEl.innerHTML = '<p class="hint">Loading seasons…</p>';
+
+        fetchSeasons(r.id).then(function (seasons) {
+          if (picked !== i) { return; }
+          if (seasons && seasons.length) { seasonChecklist(seasons); }
+          else { seasonManual(); }
+        }).catch(function () { if (picked === i) { seasonManual(); } });
+      }
+
+      // Known seasons: an "All seasons" box plus one per season; ones already on the server are locked.
+      function seasonChecklist(seasons) {
+        var open = seasons.filter(function (s) { return s.status < 2; });
+        var html = '<h4>Seasons</h4>';
+        html += '<label class="rq-season all"><input type="checkbox" class="all-box"' + (open.length ? ' checked' : ' disabled') +
+                '> All seasons<span class="eps">' + seasons.length + ' season' + (seasons.length === 1 ? '' : 's') + '</span></label>';
+        html += seasons.map(function (s) {
+          var locked = s.status >= 2;
+          var label = locked ? MEDIA_STATUS[s.status] : (s.episodes ? s.episodes + ' episodes' : '');
+          return '<label class="rq-season"><input type="checkbox" class="s-box" value="' + s.number + '"' +
+                 (locked ? ' disabled' : ' checked') + '> Season ' + s.number +
+                 '<span class="eps">' + esc(label) + '</span></label>';
+        }).join('');
+        seasonsEl.innerHTML = html;
+
+        var all = seasonsEl.querySelector('.all-box');
+        var boxes = Array.prototype.slice.call(seasonsEl.querySelectorAll('.s-box:not([disabled])'));
+        var anyLocked = boxes.length < seasons.length;
+
+        function chosen() {
+          return boxes.filter(function (b) { return b.checked; }).map(function (b) { return +b.value; });
+        }
+        function sync() {
+          var n = chosen().length;
+          all.checked = n === boxes.length && n > 0;
+          all.indeterminate = n > 0 && n < boxes.length;
+          send.disabled = n === 0;
+          send.textContent = n === 0 ? 'Pick a season'
+            : (all.checked && !anyLocked ? 'Request all seasons' : 'Request ' + n + ' season' + (n === 1 ? '' : 's'));
+        }
+
+        all.addEventListener('change', function () {
+          boxes.forEach(function (b) { b.checked = all.checked; });
+          sync();
+        });
+        boxes.forEach(function (b) { b.addEventListener('change', sync); });
+
+        // Everything requestable ticked and nothing locked: ask for "all", so future seasons follow.
+        pick = function () {
+          var list = chosen();
+          return (list.length === seasons.length) ? 'all' : list;
+        };
+        sync();
+      }
+
+      // Unknown seasons (proxy has no detail route): "All", or type the numbers.
+      function seasonManual() {
+        seasonsEl.innerHTML = '<h4>Seasons</h4>' +
+          '<label class="rq-season all"><input type="checkbox" class="all-box" checked> All seasons</label>' +
+          '<input class="rq-manual" placeholder="Or specific seasons, e.g. 1, 3-4" autocomplete="off">';
+
+        var all = seasonsEl.querySelector('.all-box');
+        var manual = seasonsEl.querySelector('.rq-manual');
+
+        function sync() {
+          var list = parseSeasonList(manual.value);
+          if (list.length) { all.checked = false; }
+          var ok = all.checked || list.length > 0;
+          send.disabled = !ok;
+          send.textContent = all.checked ? 'Request all seasons'
+            : (list.length ? 'Request season' + (list.length === 1 ? ' ' : 's ') + list.join(', ') : 'Pick a season');
+        }
+
+        all.addEventListener('change', function () { if (all.checked) { manual.value = ''; } sync(); });
+        manual.addEventListener('input', sync);
+
+        pick = function () { return all.checked ? 'all' : parseSeasonList(manual.value); };
+        sync();
+      }
+
+      function submit() {
+        var r = results[picked];
+        if (!pick) { return; }
+        var seasons = pick();
+        var base = { mediaType: r.mediaType, mediaId: r.id };
+        var attempts;
+
+        if (r.mediaType !== 'tv') {
+          attempts = [base];
+        } else if (seasons === 'all') {
+          // Some Seerr builds want the explicit list instead of "all".
+          var known2 = seasonCache[r.id];
+          attempts = [Object.assign({ seasons: 'all' }, base)];
+          if (known2) {
+            attempts.push(Object.assign({ seasons: known2.map(function (s) { return s.number; }) }, base));
+          }
+        } else {
+          attempts = [Object.assign({ seasons: seasons }, base)];
+        }
+
+        send.disabled = true;
+        send.textContent = 'Sending…';
+        say('');
+
+        (function attempt(i) {
+          je('/request', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(attempts[i])
+          }).then(function () {
+            send.textContent = 'Requested';
+            say('Request sent to Seerr.', 'ok');
+            r.mediaInfo = Object.assign({}, r.mediaInfo, { status: Math.max(2, (r.mediaInfo && r.mediaInfo.status) || 0) });
+            delete seasonCache[r.id];   // season statuses have changed
+
+            if (detail && detail.media === m) {
+              var btn = detail.dt.querySelector('.dt-req');
+              btn.classList.add('done');
+              btn.querySelector('span').textContent = 'Requested';
+            }
+            setTimeout(function () { bg.remove(); }, 1300);
+          }).catch(function (err) {
+            console.log('[Discover] Request attempt ' + (i + 1) + ' failed:', err && err.message);
+            if (i + 1 < attempts.length) { attempt(i + 1); return; }
+            send.disabled = false;
+            send.textContent = 'Try again';
+            say('Seerr refused the request: ' + String((err && err.message) || 'unknown error').slice(0, 160), 'err');
+          });
+        })(0);
+      }
+
+      Array.prototype.forEach.call(modal.querySelectorAll('.rq-result'), function (b) {
+        b.addEventListener('click', function () { select(+b.getAttribute('data-i')); });
       });
+      send.addEventListener('click', submit);
+      select(0);
     }).catch(function (err) {
       problem('Could not reach Seerr through Jellyfin Enhanced (' + (err && err.message) + ').');
     });
   }
 
-  // One listener for every card, now and after any re-render.
+  /* ---------- wiring ---------- */
+
+  // A plain left click on a card opens the panel; modified clicks keep the AniList link.
   document.addEventListener('click', function (e) {
-    var btn = e.target.closest && e.target.closest('.req');
-    if (!btn) { return; }
+    if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) { return; }
+    var card = e.target.closest && e.target.closest('a.card[data-id]');
+    if (!card) { return; }
     e.preventDefault();
-    e.stopPropagation();
-    var names;
-    try { names = JSON.parse(btn.getAttribute('data-titles')); } catch (err) { names = []; }
-    requestFlow(names);
+    openDetails(card.getAttribute('data-id'));
+  });
+
+  // Escape closes the topmost layer: the request picker first, then the panel.
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') { return; }
+    var modals = document.querySelectorAll('.modal-bg');
+    if (modals.length) { modals[modals.length - 1].remove(); return; }
+    closeDetails();
   });
 
   // The page usually runs inside a Custom Tab iframe, so navigate the top frame.
