@@ -1402,7 +1402,9 @@
       trailerBtn.addEventListener('click', function () {
         var t = trailerOf(m);
         if (!t || trailerBtn.querySelector('iframe')) { return; }
-        trailerBtn.innerHTML = '<iframe src="' + esc(t.src) + '" title="Trailer" ' +
+        // referrerpolicy: YouTube refuses embeds without a Referer (error 153), and servers or
+        // proxies often send Referrer-Policy: no-referrer. Sends only the site's origin.
+        trailerBtn.innerHTML = '<iframe src="' + esc(t.src) + '" title="Trailer" referrerpolicy="strict-origin-when-cross-origin" ' +
           'allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
       });
     }
