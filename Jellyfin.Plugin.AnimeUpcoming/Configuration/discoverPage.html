@@ -167,12 +167,23 @@
     position: relative;
     width: 100%;
     aspect-ratio: 2 / 3;
+    overflow: hidden;
     border-radius: var(--radius);
-    background: var(--surface-2) center / cover no-repeat;
+    background: var(--surface-2);
     box-shadow: 0 2px 6px rgba(0,0,0,.35);
-    transition: transform .15s ease;
+    transition: transform .25s cubic-bezier(.2,.7,.2,1), box-shadow .25s ease;
   }
-  .card:hover .poster { transform: translateY(-3px); }
+  .card:hover .poster { transform: translateY(-4px); box-shadow: 0 10px 22px rgba(0,0,0,.45); }
+
+  /* the cover image fades in once it has actually downloaded */
+  .poster-img {
+    position: absolute; inset: 0;
+    background: center / cover no-repeat;
+    opacity: 0; transform: scale(1.06);
+    transition: opacity .5s ease, transform .7s cubic-bezier(.2,.7,.2,1);
+  }
+  .poster.loaded .poster-img { opacity: 1; transform: none; }
+  .card.static .poster-img { transition: none; }
 
   .score {
     position: absolute; top: .4rem; right: .4rem;
@@ -310,6 +321,49 @@
 
   .credit { margin-top: 3rem; font-size: .8rem; color: var(--text-dim); }
   .credit a:hover { color: var(--blue); }
+
+  /* ---------- load animations ---------- */
+
+  @keyframes au-drop  { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
+  @keyframes au-rise  { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
+  @keyframes au-fade  { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes au-pop   { from { opacity: 0; transform: translateY(10px) scale(.95); } to { opacity: 1; transform: none; } }
+  @keyframes au-shine { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+
+  .topbar  { animation: au-drop .5s cubic-bezier(.2,.7,.2,1) both; }
+  .filters { animation: au-drop .5s cubic-bezier(.2,.7,.2,1) .08s both; }
+  .credit  { animation: au-fade .6s ease .4s both; }
+  .state   { animation: au-fade .35s ease both; }
+
+  /* rows and cards get their delay from --d, set per element in the script */
+  .back { animation: au-fade .35s ease both; }
+  .row.anim > .row-head { animation: au-rise .45s cubic-bezier(.2,.7,.2,1) var(--d, 0ms) both; }
+  .card.anim         { animation: au-rise .55s cubic-bezier(.2,.7,.2,1) var(--d, 0ms) both; }
+  .more              { animation: au-fade .4s ease .2s both; }
+
+  /* shimmer: skeletons while loading, and posters whose image hasn't arrived */
+  .poster::before, .skel-line {
+    background: linear-gradient(100deg, transparent 25%, rgba(255,255,255,.07) 50%, transparent 75%) var(--surface-2);
+    background-size: 220% 100%;
+    animation: au-shine 1.4s linear infinite;
+  }
+  .poster::before {
+    content: ""; position: absolute; inset: 0;
+    transition: opacity .4s ease;
+  }
+  .poster.loaded::before { opacity: 0; animation: none; }
+
+  .skel { pointer-events: none; }
+  .skel-line { height: .75rem; margin-top: .6rem; border-radius: 3px; }
+  .skel-line.short { width: 60%; margin-top: .4rem; height: .6rem; }
+  .skel-head { width: 11rem; height: 1rem; margin-bottom: 1rem; }
+
+  .modal-bg { animation: au-fade .2s ease both; }
+  .modal    { animation: au-pop .3s cubic-bezier(.2,.9,.3,1.15) both; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
 </style>
 </head>
 <body>
@@ -356,17 +410,12 @@
   var state = { q: '', genre: '', year: '', season: '', format: '', status: '' };
   var searchPage = 1, searchItems = [], listPage = 1, listItems = [], listKey = null;
   var debounce = null;
+  var renderedCount = 0;   // cards in the current grid, so "Load more" only animates new ones
 
   function esc(v) {
     return String(v == null ? '' : v)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-  }
-
-  function cssUrl(v) {
-    return esc(String(v).replace(/[\\'\n\r\f]/g, function (c) {
-      return '\\' + c.charCodeAt(0).toString(16) + ' ';
-    }));
   }
 
   function titleCase(v) {
@@ -456,7 +505,8 @@
     return bits.map(function (b) { return '<span>' + esc(b) + '</span>'; }).join('');
   }
 
-  function cardHtml(m) {
+  /* delay: ms before the card animates in, or null for no entrance (cards already on screen). */
+  function cardHtml(m, delay) {
     var title = (m.title && (m.title.english || m.title.romaji)) || 'Untitled';
     var cover = (m.coverImage && m.coverImage.large) || '';
     var url = m.siteUrl || ('https://anilist.co/anime/' + m.id);
@@ -471,8 +521,11 @@
       score = '<span class="score ' + cls + '">' + m.averageScore + '%</span>';
     }
 
-    var html = '<a class="card" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(title) + '">';
-    html += '<div class="poster"' + (cover ? ' style="background-image:url(\'' + cssUrl(cover) + '\')"' : '') + '>';
+    var anim = typeof delay === 'number';
+    var html = '<a class="card ' + (anim ? 'anim' : 'static') + '"' +
+               (anim ? ' style="--d:' + Math.round(delay) + 'ms"' : '') +
+               ' href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(title) + '">';
+    html += '<div class="poster"><div class="poster-img"' + (cover ? ' data-src="' + esc(cover) + '"' : '') + '></div>';
     html += score;
     var names = [];
     if (m.title) { names = [m.title.english, m.title.romaji, m.title.native]; }
@@ -491,6 +544,47 @@
 
   function get(path) {
     return fetch(BASE + path).then(function (r) { return r.json(); });
+  }
+
+  /* ---------- loading skeletons + poster fade-in ---------- */
+
+  function skeletonCards(n) {
+    var html = '';
+    for (var i = 0; i < n; i++) {
+      html += '<div class="card skel"><div class="poster"></div>' +
+              '<div class="skel-line"></div><div class="skel-line short"></div></div>';
+    }
+    return html;
+  }
+
+  function showSkeleton(grid) {
+    if (grid) {
+      viewEl.innerHTML = '<section class="row"><div class="skel-line skel-head"></div>' +
+                         '<div class="grid">' + skeletonCards(18) + '</div></section>';
+      return;
+    }
+    var html = '';
+    for (var r = 0; r < 3; r++) {
+      html += '<section class="row"><div class="skel-line skel-head"></div>' +
+              '<div class="rail">' + skeletonCards(10) + '</div></section>';
+    }
+    viewEl.innerHTML = html;
+  }
+
+  // Preload each cover; the poster swaps from shimmer to image only once the file is in.
+  function loadPosters(root) {
+    Array.prototype.forEach.call(root.querySelectorAll('.poster-img'), function (el) {
+      var poster = el.parentNode;
+      var src = el.getAttribute('data-src');
+      if (!src) { poster.classList.add('loaded'); return; }
+      var img = new Image();
+      img.onload = function () {
+        el.style.backgroundImage = 'url("' + src.replace(/["\\\n\r\f]/g, encodeURIComponent) + '")';
+        poster.classList.add('loaded');
+      };
+      img.onerror = function () { poster.classList.add('loaded'); };
+      img.src = src;
+    });
   }
 
   function wireRail(section) {
@@ -519,28 +613,35 @@
 
   function showHome() {
     listKey = null;
-    viewEl.innerHTML = '<div class="state">Loading…</div>';
+    showSkeleton(false);
 
     get('/DiscoverHome').then(function (json) {
       var data = json && json.data;
       if (!data) { return fail(); }
 
       var html = '';
+      var shown = 0;
       ROWS.forEach(function (row) {
         var page = data[row.alias];
         var media = (page && page.media) || [];
         if (!media.length) { return; }
 
-        html += '<section class="row">';
+        // Each row starts 110ms after the one above; its cards cascade 45ms apart.
+        // Only the first ~10 are on screen, so the cascade stops there.
+        var rowDelay = shown++ * 110;
+        html += '<section class="row anim" style="--d:' + rowDelay + 'ms">';
         html += '<div class="row-head"><h2>' + esc(row.label) + '</h2>';
         html += '<button class="nav prev" aria-label="Scroll left">' + LEFT + '</button>';
         html += '<button class="nav next" aria-label="Scroll right">' + RIGHT + '</button>';
         html += '<button class="view-all" data-list="' + esc(row.key) + '">View All</button></div>';
-        html += '<div class="rail">' + media.map(cardHtml).join('') + '</div>';
+        html += '<div class="rail">' + media.map(function (m, i) {
+          return cardHtml(m, rowDelay + 60 + Math.min(i, 10) * 45);
+        }).join('') + '</div>';
         html += '</section>';
       });
 
       viewEl.innerHTML = html || '<div class="state">AniList returned nothing. It may be rate limited — try again shortly.</div>';
+      loadPosters(viewEl);
 
       Array.prototype.forEach.call(viewEl.querySelectorAll('.row'), wireRail);
       Array.prototype.forEach.call(viewEl.querySelectorAll('.view-all'), function (b) {
@@ -555,7 +656,7 @@
   }
 
   function showList(key, append) {
-    if (!append) { listKey = key; listPage = 1; listItems = []; viewEl.innerHTML = '<div class="state">Loading…</div>'; }
+    if (!append) { listKey = key; listPage = 1; listItems = []; showSkeleton(true); window.scrollTo(0, 0); }
 
     get('/DiscoverList?list=' + encodeURIComponent(key) + '&page=' + listPage).then(function (json) {
       var page = json && json.data && json.data.Page;
@@ -572,7 +673,7 @@
     if (!anyFilter()) { showHome(); return; }
     searchPage = 1;
     searchItems = [];
-    viewEl.innerHTML = '<div class="state">Searching…</div>';
+    showSkeleton(true);
     runSearch(true);
   }
 
@@ -603,14 +704,22 @@
       return;
     }
 
+    // A fresh view animates every card; "Load more" animates only the new page,
+    // so the cards already on screen don't replay their entrance.
+    var start = scrollTop ? 0 : renderedCount;
+    renderedCount = items.length;
+
     var html = '';
     if (withBack) { html += '<button class="back" id="back">&larr; Back to rows</button>'; }
-    html += '<section class="row"><div class="row-head"><h2>' + esc(label) + '</h2></div>';
-    html += '<div class="grid">' + items.map(cardHtml).join('') + '</div></section>';
+    html += '<section class="row' + (scrollTop ? ' anim' : '') + '"><div class="row-head"><h2>' + esc(label) + '</h2></div>';
+    html += '<div class="grid">' + items.map(function (m, i) {
+      return cardHtml(m, i >= start ? 60 + Math.min(i - start, 24) * 30 : null);
+    }).join('') + '</div></section>';
     if (pageInfo && pageInfo.hasNextPage) {
       html += '<button class="more" id="more">Load more</button>';
     }
     viewEl.innerHTML = html;
+    loadPosters(viewEl);
     if (scrollTop) { window.scrollTo(0, 0); }
 
     var back = document.getElementById('back');
