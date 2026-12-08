@@ -29,6 +29,17 @@
     '.au-card .upcomingShowCard.au-sub:before { background-color: rgb(30 58 138 / .92); }' +
     '.au-card .upcomingShowCard.au-dub:before { background-color: rgb(107 33 168 / .92); }' +
     '.au-card .upcomingShowCard.au-raw:before { background-color: rgb(82 82 91 / .92); }' +
+    // The same badges in pure CSS, keyed on the marker wherever the lazy loader has put the poster
+    // URL (inline style, or data-src while off-screen), so a card is labelled correctly from the
+    // moment it's drawn, without waiting for the script to reach it.
+    '.upcomingShowCard:has(> .cardImageContainer[style*="air=aired"]):before { content: \"Aired\"; background-color: rgb(29 78 216 / .92); }' +
+    '.upcomingShowCard:has(> .cardImageContainer[data-src*="air=aired"]):before { content: \"Aired\"; background-color: rgb(29 78 216 / .92); }' +
+    '.upcomingShowCard:has(> .cardImageContainer[style*="air=sub"]):before { content: \"Sub\"; background-color: rgb(30 58 138 / .92); }' +
+    '.upcomingShowCard:has(> .cardImageContainer[data-src*="air=sub"]):before { content: \"Sub\"; background-color: rgb(30 58 138 / .92); }' +
+    '.upcomingShowCard:has(> .cardImageContainer[style*="air=dub"]):before { content: \"Dub\"; background-color: rgb(107 33 168 / .92); }' +
+    '.upcomingShowCard:has(> .cardImageContainer[data-src*="air=dub"]):before { content: \"Dub\"; background-color: rgb(107 33 168 / .92); }' +
+    '.upcomingShowCard:has(> .cardImageContainer[style*="air=raw"]):before { content: \"Raw\"; background-color: rgb(82 82 91 / .92); }' +
+    '.upcomingShowCard:has(> .cardImageContainer[data-src*="air=raw"]):before { content: \"Raw\"; background-color: rgb(82 82 91 / .92); }' +
     '.au-card.au-busy, .au-card.au-busy * { cursor: progress !important; }' +
     '.au-card.au-busy .cardScalable { opacity: .7; transition: opacity .2s ease; }' +
     '.au-frame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 99999;' +
