@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.0.5.0",
+        "changelog": "Release",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/Loneliyzzz/Jellyfin-AnimeUpcoming/releases/download/v1.0.5.0/Jellyfin.Plugin.AnimeUpcoming_1.0.5.0.zip",
+        "checksum": "4ED1D77FCF61AF77C3F2067B96B34C63",
+        "timestamp": "2026-12-08T10:24:31Z"
+      },
+      {
         "version": "1.0.4.0",
         "changelog": "Release",
         "targetAbi": "12.0.0.0",
