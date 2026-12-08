@@ -5,8 +5,11 @@ schedule (original Japanese broadcast times), using the same filters as Anime Ca
 
 The row uses HSS's own upcoming-show cards (title, "Episode 10 of 12", "3 Hours Ago - date"),
 the same look as Anime Calendar's "Upcoming Anime" row. The plugin's home script relabels the
-badge AIRED and makes the cards of both rows open the Discover detail panel
-(trailer, cast, request) when clicked.
+badge AIRED and makes the cards of both rows clickable: a show that's already in the
+user's library opens its Jellyfin page (the right season when the title names one, e.g.
+"Blue Box Season 2"); anything else opens the Discover detail panel (trailer, cast, request).
+Library matching uses an AniList id on the series if a metadata plugin set one, otherwise
+the show's titles, with season suffixes removed and the prequel's titles as a fallback.
 
 ## Install from repository (recommended)
 1. Dashboard -> Plugins -> Repositories (Catalog -> gear icon on 10.11+) -> add:

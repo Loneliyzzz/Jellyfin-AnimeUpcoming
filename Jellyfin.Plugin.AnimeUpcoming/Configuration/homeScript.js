@@ -2,8 +2,9 @@
  * Anime home cards: loaded on Jellyfin's home screen through JavaScript Injector.
  *
  * - Relabels the badge on "Recently Aired Anime" cards from UPCOMING to AIRED.
- * - Makes the cards of that row and of Anime Calendar's "Upcoming Anime" row clickable: a click
- *   opens the Discover page's detail panel (trailer, cast, request) in a full-screen frame.
+ * - Makes the cards of that row and of Anime Calendar's "Upcoming Anime" row clickable: a show
+ *   that's in the user's library opens its Jellyfin page (the season's, when the title names one);
+ *   anything else opens the Discover page's detail panel (trailer, cast, request) in a full-screen frame.
  *
  * Both rows are drawn by Home Screen Sections' own upcoming-card code, which puts no item data in
  * the page. So the plugins append a marker to each poster URL (#au&id=... or #au&air=...&q=...);
@@ -28,6 +29,8 @@
     '.au-card .upcomingShowCard.au-sub:before { background-color: rgb(30 58 138 / .92); }' +
     '.au-card .upcomingShowCard.au-dub:before { background-color: rgb(107 33 168 / .92); }' +
     '.au-card .upcomingShowCard.au-raw:before { background-color: rgb(82 82 91 / .92); }' +
+    '.au-card.au-busy, .au-card.au-busy * { cursor: progress !important; }' +
+    '.au-card.au-busy .cardScalable { opacity: .7; transition: opacity .2s ease; }' +
     '.au-frame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 99999;' +
     '  background: transparent; color-scheme: normal; }';
   document.head.appendChild(style);
@@ -92,6 +95,36 @@
     document.documentElement.style.overflow = savedOverflow;
   }
 
+  // In the library? Asked as the signed-in user (ApiClient adds their token), so only libraries
+  // they can see count. Found items are remembered for the visit; misses are asked again, since a
+  // show may be added at any time.
+  var found = {};
+
+  function libraryMatch(id) {
+    if (found[id]) { return Promise.resolve(found[id]); }
+    var api = window.ApiClient;
+    if (!api || !api.getUrl || !api.getJSON) { return Promise.resolve(null); }
+
+    var request = api.getJSON(api.getUrl('AnimeUpcoming/LibraryMatch', { id: id })).then(function (r) {
+      if (r && r.found && r.id) { found[id] = r; return r; }
+      return null;
+    }, function () { return null; });
+
+    // Never leave a click hanging: after a few seconds show the panel instead.
+    var timeout = new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 5000); });
+    return Promise.race([request, timeout]);
+  }
+
+  function showItem(itemId) {
+    var api = window.ApiClient;
+    var serverId = api && api.serverId ? api.serverId() : '';
+    var router = window.Emby && window.Emby.Page;
+    if (router && typeof router.showItem === 'function') {
+      try { router.showItem(itemId, serverId); return; } catch (e) { /* fall through */ }
+    }
+    location.hash = '#/details?id=' + encodeURIComponent(itemId) + (serverId ? '&serverId=' + encodeURIComponent(serverId) : '');
+  }
+
   // The panel asks to be closed once its own closing animation has finished.
   window.addEventListener('message', function (e) {
     if (e.origin === location.origin && e.data && e.data.source === 'anime-discover' && e.data.type === 'close') {
@@ -110,7 +143,16 @@
     if (!m) { return; }
     e.preventDefault();
     e.stopPropagation();
-    open(m);
+
+    var id = m.get('id');
+    if (!id) { open(m); return; }
+    if (card.classList.contains('au-busy')) { return; }
+
+    card.classList.add('au-busy');
+    libraryMatch(id).then(function (r) {
+      card.classList.remove('au-busy');
+      if (r) { showItem(r.id); } else { open(m); }
+    });
   }, true);
 
   // Home Screen Sections draws rows as they load and again on every visit to the home screen.
