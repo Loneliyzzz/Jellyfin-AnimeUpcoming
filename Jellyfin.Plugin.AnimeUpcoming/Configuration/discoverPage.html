@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Discover Anime</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* AniList's dark palette. */
+  :root {
+    --bg:        #0b1622;
+    --surface:   #151f2e;
+    --surface-2: #1f2b3d;
+    --blue:      #3db4f2;
+    --text:      #9fadbd;
+    --text-dim:  #748899;
+    --title:     #c7d6e5;
+    --green:     #4caf50;
+    --orange:    #f79a63;
+    --red:       #e85d75;
+    --pink:      #f779a4;
+    --radius:    4px;
+    --card-w:    138px;   /* poster width in the scrolling rows */
+    --card-gap:  1.15rem;
+  }
+
+  * { box-sizing: border-box; }
+
+  html { font-size: 15px; }
+
+  body {
+    margin: 0;
+    padding: 2rem 3.5rem 4rem;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Overpass, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: inherit; text-decoration: none; }
+
+  /* ---------- filter bar ---------- */
+
+  .filters {
+    display: grid;
+    grid-template-columns: minmax(170px, 1.2fr) repeat(5, minmax(120px, 1fr)) auto;
+    gap: 1.1rem;
+    align-items: end;
+    margin-bottom: 2.6rem;
+  }
+
+  .field label {
+    display: block;
+    margin-bottom: .45rem;
+    font-size: .92rem;
+    font-weight: 600;
+    color: var(--title);
+  }
+
+  .control {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 2.6rem;
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: 0 1px 2px rgba(0,0,0,.2);
+  }
+
+  .control svg { position: absolute; pointer-events: none; fill: var(--text-dim); }
+  .control .lead { left: .8rem; width: 15px; height: 15px; }
+  .control .chev { right: .75rem; width: 11px; height: 7px; }
+
+  .control input,
+  .control select {
+    width: 100%;
+    height: 100%;
+    padding: 0 2rem 0 .9rem;
+    border: 0;
+    background: none;
+    color: var(--title);
+    font: inherit;
+    font-size: .95rem;
+    outline: none;
+    appearance: none;
+    cursor: pointer;
+  }
+  .control input { padding-left: 2.3rem; cursor: text; }
+  .control input::placeholder { color: var(--text-dim); }
+  .control select option { background: var(--surface); color: var(--title); }
+  .control:focus-within { box-shadow: 0 0 0 2px var(--blue); }
+
+  .reset {
+    display: flex; align-items: center; justify-content: center;
+    width: 2.6rem; height: 2.6rem;
+    background: var(--surface); border: 0; border-radius: var(--radius);
+    cursor: pointer;
+  }
+  .reset svg { width: 16px; height: 16px; fill: var(--text-dim); }
+  .reset:hover svg { fill: var(--blue); }
+
+  /* ---------- rows ---------- */
+
+  .row { margin-bottom: 2.6rem; }
+
+  .row-head {
+    display: flex; align-items: center; gap: .55rem;
+    margin-bottom: 1rem;
+  }
+  .row-head h2 {
+    margin: 0 auto 0 0;
+    font-size: .95rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+
+  .view-all, .nav {
+    background: none; border: 0; font-family: inherit;
+    color: var(--text-dim); cursor: pointer;
+  }
+  .view-all { font-size: .85rem; }
+  .view-all:hover { color: var(--blue); }
+
+  .nav {
+    display: flex; align-items: center; justify-content: center;
+    width: 1.85rem; height: 1.85rem;
+    background: var(--surface); border-radius: 50%;
+  }
+  .nav svg { width: 9px; height: 13px; fill: currentColor; }
+  .nav:hover:not(:disabled) { color: var(--blue); background: var(--surface-2); }
+  .nav:disabled { opacity: .3; cursor: default; }
+
+  /* horizontally scrolling row */
+  .rail {
+    display: flex;
+    gap: var(--card-gap);
+    overflow-x: auto;
+    scroll-behavior: smooth;
+    scrollbar-width: none;
+    padding-bottom: .25rem;
+  }
+  .rail::-webkit-scrollbar { display: none; }
+  .rail > .card { flex: 0 0 var(--card-w); }
+
+  /* wrapping grid, used by View All and search results */
+  .grid {
+    display: grid;
+    gap: 1.6rem var(--card-gap);
+    grid-template-columns: repeat(auto-fill, minmax(var(--card-w), 1fr));
+  }
+
+  @media (max-width: 760px) {
+    body { padding: 1.4rem 1.2rem 3rem; }
+    .filters { grid-template-columns: repeat(2, 1fr); }
+    :root { --card-w: 120px; }
+  }
+
+  /* ---------- cards ---------- */
+
+  .card { display: block; min-width: 0; }
+
+  .poster {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    border-radius: var(--radius);
+    background: var(--surface-2) center / cover no-repeat;
+    box-shadow: 0 2px 6px rgba(0,0,0,.35);
+    transition: transform .15s ease;
+  }
+  .card:hover .poster { transform: translateY(-3px); }
+
+  .score {
+    position: absolute; top: .4rem; right: .4rem;
+    padding: .1rem .35rem;
+    border-radius: 3px;
+    font-size: .68rem; font-weight: 700;
+    background: rgba(11,22,34,.85);
+  }
+  .score.good { color: var(--green); }
+  .score.mid  { color: var(--orange); }
+  .score.low  { color: var(--red); }
+
+  .title {
+    margin: .55rem 0 .18rem;
+    font-size: .85rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--title);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .card:hover .title { color: var(--blue); }
+
+  .dot {
+    display: inline-block; width: .45rem; height: .45rem;
+    margin-right: .35rem; border-radius: 50%; vertical-align: middle;
+  }
+  .dot.releasing { background: var(--blue); }
+  .dot.upcoming  { background: var(--pink); }
+
+  .sub { font-size: .75rem; color: var(--text-dim); }
+  .sub span + span::before { content: "·"; margin: 0 .35rem; }
+
+  /* ---------- misc ---------- */
+
+  .state { padding: 4rem 0; text-align: center; color: var(--text-dim); }
+
+  .more {
+    display: block; margin: 2rem auto 0; padding: .6rem 1.8rem;
+    background: var(--surface); color: var(--text);
+    border: 0; border-radius: var(--radius);
+    font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .more:hover { background: var(--surface-2); color: var(--blue); }
+
+  .back {
+    display: inline-flex; align-items: center; gap: .4rem;
+    margin-bottom: 1.4rem; font-size: .9rem; color: var(--text-dim);
+    background: none; border: 0; font-family: inherit; cursor: pointer;
+  }
+  .back:hover { color: var(--blue); }
+
+  .topbar { display: flex; align-items: center; margin-bottom: 1.6rem; }
+
+  .home-btn {
+    display: inline-flex; align-items: center; gap: .5rem;
+    padding: .5rem 1.1rem;
+    background: var(--surface); color: var(--text);
+    border: 0; border-radius: var(--radius);
+    font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer;
+  }
+  .home-btn:hover { background: var(--surface-2); color: var(--blue); }
+  .home-btn svg { width: 9px; height: 13px; fill: currentColor; }
+
+  /* ---------- request button + modal ---------- */
+
+  .req {
+    position: absolute; bottom: .4rem; right: .4rem;
+    width: 1.75rem; height: 1.75rem;
+    display: none; align-items: center; justify-content: center;
+    border: 0; border-radius: 50%;
+    background: rgba(11,22,34,.85); color: #fff;
+    cursor: pointer; padding: 0;
+    opacity: 0; transition: opacity .12s ease, background-color .12s ease;
+  }
+  body.can-request .req { display: flex; }
+  .card:hover .req, .req:focus { opacity: 1; }
+  .req:hover { background: var(--blue); }
+  .req svg { width: 13px; height: 13px; fill: currentColor; }
+
+  .modal-bg {
+    position: fixed; inset: 0; z-index: 50;
+    display: flex; align-items: center; justify-content: center;
+    padding: 1.5rem;
+    background: rgba(5,11,18,.75);
+  }
+  .modal {
+    width: 100%; max-width: 560px; max-height: 80vh; overflow-y: auto;
+    background: var(--surface); border-radius: 6px;
+    box-shadow: 0 12px 40px rgba(0,0,0,.6);
+    padding: 1.4rem 1.5rem 1.5rem;
+  }
+  .modal h3 {
+    margin: 0 0 .3rem; font-size: 1.05rem; color: var(--title);
+  }
+  .modal .hint { margin: 0 0 1.1rem; font-size: .85rem; color: var(--text-dim); }
+
+  .result {
+    display: flex; gap: .9rem; align-items: center;
+    padding: .65rem 0; border-top: 1px solid rgba(255,255,255,.07);
+  }
+  .result img {
+    width: 42px; height: 63px; flex: 0 0 42px;
+    object-fit: cover; border-radius: 3px; background: var(--surface-2);
+  }
+  .result .meta { flex: 1 1 auto; min-width: 0; }
+  .result .rt { font-size: .92rem; font-weight: 600; color: var(--title); }
+  .result .rs { font-size: .78rem; color: var(--text-dim); }
+
+  .req-btn {
+    flex: 0 0 auto; padding: .4rem 1rem;
+    background: var(--blue); color: #06131f;
+    border: 0; border-radius: var(--radius);
+    font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer;
+  }
+  .req-btn:hover { filter: brightness(1.1); }
+  .req-btn:disabled { background: var(--surface-2); color: var(--text-dim); cursor: default; filter: none; }
+
+  .season {
+    flex: 0 0 3.6rem; width: 3.6rem; height: 2rem;
+    margin-right: .5rem; padding: 0 .4rem;
+    background: var(--surface-2); color: var(--title);
+    border: 0; border-radius: var(--radius);
+    font: inherit; font-size: .82rem; text-align: center;
+  }
+  .season::placeholder { color: var(--text-dim); }
+  .season-select { flex: 0 0 8.2rem; width: 8.2rem; text-align: left; cursor: pointer; }
+  .season-select option { background: var(--surface); color: var(--title); }
+
+  .modal-close {
+    display: block; margin: 1.2rem 0 0 auto; padding: .45rem 1.2rem;
+    background: none; color: var(--text-dim);
+    border: 0; font: inherit; font-size: .85rem; cursor: pointer;
+  }
+  .modal-close:hover { color: var(--blue); }
+
+  .credit { margin-top: 3rem; font-size: .8rem; color: var(--text-dim); }
+  .credit a:hover { color: var(--blue); }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <button class="home-btn" id="home-btn">
+    <svg viewBox="0 0 9 13"><path d="M8 0L9 1.4 3.3 6.5 9 11.6 8 13 .7 6.5z"/></svg>
+    Back to Animbus
+  </button>
+</div>
+
+<div class="filters" id="filters"></div>
+<div id="view"><div class="state">Loading…</div></div>
+<div class="credit">Data from <a href="https://anilist.co" target="_blank" rel="noopener noreferrer">AniList</a>.</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var BASE = location.pathname.replace(/\/Discover\/?$/i, '');
+  var viewEl = document.getElementById('view');
+  var filtersEl = document.getElementById('filters');
+
+  var ROWS = [
+    { key: 'trending',    label: 'Trending Now',        alias: 'trending' },
+    { key: 'season',      label: 'Popular This Season', alias: 'season' },
+    { key: 'next-season', label: 'Upcoming Next Season',alias: 'nextSeason' },
+    { key: 'popular',     label: 'All Time Popular',    alias: 'popular' },
+    { key: 'top',         label: 'Top 100 Anime',       alias: 'top' }
+  ];
+
+  // AniList's own genre list; hardcoded so the page costs no extra request.
+  var GENRES = ['Action','Adventure','Comedy','Drama','Ecchi','Fantasy','Horror','Mahou Shoujo',
+                'Mecha','Music','Mystery','Psychological','Romance','Sci-Fi','Slice of Life',
+                'Sports','Supernatural','Thriller'];
+  var FORMATS = [['TV','TV Show'],['TV_SHORT','TV Short'],['MOVIE','Movie'],['SPECIAL','Special'],
+                 ['OVA','OVA'],['ONA','ONA'],['MUSIC','Music']];
+  var FORMAT_LABEL = { TV: 'TV', TV_SHORT: 'TV Short', MOVIE: 'Movie', SPECIAL: 'Special',
+                       OVA: 'OVA', ONA: 'ONA', MUSIC: 'Music' };
+  var STATUSES = [['RELEASING','Airing'],['NOT_YET_RELEASED','Not Yet Aired'],['FINISHED','Finished'],
+                  ['CANCELLED','Cancelled'],['HIATUS','Hiatus']];
+  var SEASONS = [['WINTER','Winter'],['SPRING','Spring'],['SUMMER','Summer'],['FALL','Fall']];
+
+  var state = { q: '', genre: '', year: '', season: '', format: '', status: '' };
+  var searchPage = 1, searchItems = [], listPage = 1, listItems = [], listKey = null;
+  var debounce = null;
+
+  function esc(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function cssUrl(v) {
+    return esc(String(v).replace(/[\\'\n\r\f]/g, function (c) {
+      return '\\' + c.charCodeAt(0).toString(16) + ' ';
+    }));
+  }
+
+  function titleCase(v) {
+    return String(v || '').replace(/_/g, ' ').toLowerCase()
+      .replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); });
+  }
+
+  /* ---------- filter bar ---------- */
+
+  var CHEV = '<svg class="chev" viewBox="0 0 10 6"><path d="M0 0l5 6 5-6z"/></svg>';
+  var MAG  = '<svg class="lead" viewBox="0 0 16 16"><path d="M11 6.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0zm-.4 5.2a6.5 6.5 0 1 1 1.1-1.1l3.1 3.1-1.1 1.1-3.1-3.1z"/></svg>';
+  var LEFT  = '<svg viewBox="0 0 9 13"><path d="M8 0L9 1.4 3.3 6.5 9 11.6 8 13 .7 6.5z"/></svg>';
+  var RIGHT = '<svg viewBox="0 0 9 13"><path d="M1 0L0 1.4l5.7 5.1L0 11.6 1 13l7.3-6.5z"/></svg>';
+  var PLUS  = '<svg viewBox="0 0 13 13"><path d="M5.5 0h2v5.5H13v2H7.5V13h-2V7.5H0v-2h5.5z"/></svg>';
+
+  function selectField(label, id, options, placeholder) {
+    var html = '<div class="field"><label for="' + id + '">' + esc(label) + '</label>';
+    html += '<div class="control"><select id="' + id + '">';
+    html += '<option value="">' + esc(placeholder || 'Any') + '</option>';
+    options.forEach(function (o) {
+      var value = Array.isArray(o) ? o[0] : o;
+      var text  = Array.isArray(o) ? o[1] : o;
+      html += '<option value="' + esc(value) + '">' + esc(text) + '</option>';
+    });
+    html += '</select>' + CHEV + '</div></div>';
+    return html;
+  }
+
+  function buildFilters() {
+    var years = [];
+    var thisYear = new Date().getFullYear();
+    for (var y = thisYear + 1; y >= 1940; y--) { years.push(String(y)); }
+
+    var html = '';
+    html += '<div class="field"><label for="f-q">Search</label>';
+    html += '<div class="control">' + MAG + '<input id="f-q" type="search" placeholder="" autocomplete="off"></div></div>';
+    html += selectField('Genres & Tags', 'f-genre', GENRES);
+    html += selectField('Year', 'f-year', years);
+    html += selectField('Season', 'f-season', SEASONS);
+    html += selectField('Format', 'f-format', FORMATS);
+    html += selectField('Airing Status', 'f-status', STATUSES);
+    html += '<button class="reset" id="f-reset" title="Clear filters" aria-label="Clear filters">' +
+            '<svg viewBox="0 0 16 16"><path d="M1 3h14v2H1zm2 4h10v2H3zm2 4h6v2H5z"/></svg></button>';
+    filtersEl.innerHTML = html;
+
+    document.getElementById('f-q').addEventListener('input', function (e) {
+      state.q = e.target.value;
+      clearTimeout(debounce);
+      // AniList is rate limited, so don't fire on every keystroke.
+      debounce = setTimeout(onFilterChange, 400);
+    });
+
+    [['f-genre','genre'],['f-year','year'],['f-season','season'],['f-format','format'],['f-status','status']]
+      .forEach(function (pair) {
+        document.getElementById(pair[0]).addEventListener('change', function (e) {
+          state[pair[1]] = e.target.value;
+          onFilterChange();
+        });
+      });
+
+    document.getElementById('f-reset').addEventListener('click', function () {
+      state = { q: '', genre: '', year: '', season: '', format: '', status: '' };
+      document.getElementById('f-q').value = '';
+      ['f-genre','f-year','f-season','f-format','f-status'].forEach(function (id) {
+        document.getElementById(id).value = '';
+      });
+      onFilterChange();
+    });
+  }
+
+  function anyFilter() {
+    return Object.keys(state).some(function (k) { return state[k] !== ''; });
+  }
+
+  /* ---------- cards ---------- */
+
+  function subtitle(m) {
+    var bits = [];
+    if (m.format) { bits.push(FORMAT_LABEL[m.format] || titleCase(m.format)); }
+    if (m.season && m.seasonYear) { bits.push(titleCase(m.season) + ' ' + m.seasonYear); }
+    else if (m.seasonYear) { bits.push(String(m.seasonYear)); }
+    if (m.nextAiringEpisode && m.nextAiringEpisode.episode) {
+      bits.push('Ep ' + m.nextAiringEpisode.episode + ' next');
+    } else if (m.episodes) {
+      bits.push(m.episodes + ' ep' + (m.episodes === 1 ? '' : 's'));
+    }
+    return bits.map(function (b) { return '<span>' + esc(b) + '</span>'; }).join('');
+  }
+
+  function cardHtml(m) {
+    var title = (m.title && (m.title.english || m.title.romaji)) || 'Untitled';
+    var cover = (m.coverImage && m.coverImage.large) || '';
+    var url = m.siteUrl || ('https://anilist.co/anime/' + m.id);
+
+    var dot = '';
+    if (m.status === 'RELEASING') { dot = '<span class="dot releasing"></span>'; }
+    else if (m.status === 'NOT_YET_RELEASED') { dot = '<span class="dot upcoming"></span>'; }
+
+    var score = '';
+    if (typeof m.averageScore === 'number') {
+      var cls = m.averageScore >= 75 ? 'good' : (m.averageScore >= 60 ? 'mid' : 'low');
+      score = '<span class="score ' + cls + '">' + m.averageScore + '%</span>';
+    }
+
+    var html = '<a class="card" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(title) + '">';
+    html += '<div class="poster"' + (cover ? ' style="background-image:url(\'' + cssUrl(cover) + '\')"' : '') + '>';
+    html += score;
+    var names = [];
+    if (m.title) { names = [m.title.english, m.title.romaji, m.title.native]; }
+    names = names.filter(Boolean);
+    if (!names.length) { names = [title]; }
+    html += '<button class="req" title="Request on Seerr" aria-label="Request" data-titles="' +
+            esc(JSON.stringify(names)) + '">' + PLUS + '</button>';
+    html += '</div>';
+    html += '<div class="title">' + dot + esc(title) + '</div>';
+    html += '<div class="sub">' + subtitle(m) + '</div>';
+    html += '</a>';
+    return html;
+  }
+
+  /* ---------- views ---------- */
+
+  function get(path) {
+    return fetch(BASE + path).then(function (r) { return r.json(); });
+  }
+
+  function wireRail(section) {
+    var rail = section.querySelector('.rail');
+    var prev = section.querySelector('.nav.prev');
+    var next = section.querySelector('.nav.next');
+    if (!rail || !prev || !next) { return; }
+
+    function sync() {
+      var max = rail.scrollWidth - rail.clientWidth - 2;
+      prev.disabled = rail.scrollLeft <= 2;
+      next.disabled = rail.scrollLeft >= max;
+    }
+
+    function step(dir) {
+      rail.scrollLeft += dir * Math.max(rail.clientWidth * 0.85, 200);
+      setTimeout(sync, 400);
+    }
+
+    prev.addEventListener('click', function () { step(-1); });
+    next.addEventListener('click', function () { step(1); });
+    rail.addEventListener('scroll', sync, { passive: true });
+    window.addEventListener('resize', sync);
+    sync();
+  }
+
+  function showHome() {
+    listKey = null;
+    viewEl.innerHTML = '<div class="state">Loading…</div>';
+
+    get('/DiscoverHome').then(function (json) {
+      var data = json && json.data;
+      if (!data) { return fail(); }
+
+      var html = '';
+      ROWS.forEach(function (row) {
+        var page = data[row.alias];
+        var media = (page && page.media) || [];
+        if (!media.length) { return; }
+
+        html += '<section class="row">';
+        html += '<div class="row-head"><h2>' + esc(row.label) + '</h2>';
+        html += '<button class="nav prev" aria-label="Scroll left">' + LEFT + '</button>';
+        html += '<button class="nav next" aria-label="Scroll right">' + RIGHT + '</button>';
+        html += '<button class="view-all" data-list="' + esc(row.key) + '">View All</button></div>';
+        html += '<div class="rail">' + media.map(cardHtml).join('') + '</div>';
+        html += '</section>';
+      });
+
+      viewEl.innerHTML = html || '<div class="state">AniList returned nothing. It may be rate limited — try again shortly.</div>';
+
+      Array.prototype.forEach.call(viewEl.querySelectorAll('.row'), wireRail);
+      Array.prototype.forEach.call(viewEl.querySelectorAll('.view-all'), function (b) {
+        b.addEventListener('click', function () { showList(b.getAttribute('data-list')); });
+      });
+    }).catch(fail);
+  }
+
+  function rowLabel(key) {
+    for (var i = 0; i < ROWS.length; i++) { if (ROWS[i].key === key) { return ROWS[i].label; } }
+    return 'Browse';
+  }
+
+  function showList(key, append) {
+    if (!append) { listKey = key; listPage = 1; listItems = []; viewEl.innerHTML = '<div class="state">Loading…</div>'; }
+
+    get('/DiscoverList?list=' + encodeURIComponent(key) + '&page=' + listPage).then(function (json) {
+      var page = json && json.data && json.data.Page;
+      if (!page) { return fail(); }
+      listItems = listItems.concat(page.media || []);
+      renderPaged(rowLabel(key), listItems, page.pageInfo, function () {
+        listPage++;
+        showList(key, true);
+      }, true, !append);
+    }).catch(fail);
+  }
+
+  function onFilterChange() {
+    if (!anyFilter()) { showHome(); return; }
+    searchPage = 1;
+    searchItems = [];
+    viewEl.innerHTML = '<div class="state">Searching…</div>';
+    runSearch(true);
+  }
+
+  function runSearch(fresh) {
+    var qs = '/DiscoverSearch?page=' + searchPage;
+    if (state.q)      { qs += '&q=' + encodeURIComponent(state.q); }
+    if (state.genre)  { qs += '&genre=' + encodeURIComponent(state.genre); }
+    if (state.year)   { qs += '&year=' + encodeURIComponent(state.year); }
+    if (state.season) { qs += '&season=' + encodeURIComponent(state.season); }
+    if (state.format) { qs += '&format=' + encodeURIComponent(state.format); }
+    if (state.status) { qs += '&status=' + encodeURIComponent(state.status); }
+
+    get(qs).then(function (json) {
+      var page = json && json.data && json.data.Page;
+      if (!page) { return fail(); }
+      searchItems = searchItems.concat(page.media || []);
+      var label = state.q ? 'Results for "' + state.q + '"' : 'Results';
+      renderPaged(label, searchItems, page.pageInfo, function () {
+        searchPage++;
+        runSearch(false);
+      }, false, fresh);
+    }).catch(fail);
+  }
+
+  function renderPaged(label, items, pageInfo, onMore, withBack, scrollTop) {
+    if (!items.length) {
+      viewEl.innerHTML = '<div class="state">No anime matched.</div>';
+      return;
+    }
+
+    var html = '';
+    if (withBack) { html += '<button class="back" id="back">&larr; Back to rows</button>'; }
+    html += '<section class="row"><div class="row-head"><h2>' + esc(label) + '</h2></div>';
+    html += '<div class="grid">' + items.map(cardHtml).join('') + '</div></section>';
+    if (pageInfo && pageInfo.hasNextPage) {
+      html += '<button class="more" id="more">Load more</button>';
+    }
+    viewEl.innerHTML = html;
+    if (scrollTop) { window.scrollTo(0, 0); }
+
+    var back = document.getElementById('back');
+    if (back) { back.addEventListener('click', showHome); }
+
+    var more = document.getElementById('more');
+    if (more) {
+      more.addEventListener('click', function () {
+        more.textContent = 'Loading…';
+        onMore();
+      });
+    }
+  }
+
+  function fail() {
+    viewEl.innerHTML = '<div class="state">Could not reach AniList.</div>';
+  }
+
+  /* ---------- Seerr requests, via Jellyfin Enhanced's proxy ----------
+     Jellyfin Enhanced already holds the Seerr URL and API key and maps the Jellyfin
+     user to their Seerr account, so this page never touches those secrets. Its
+     endpoints need the viewer's Jellyfin token, which we borrow from the parent
+     frame (same origin). Opened outside Jellyfin, there is no token and the
+     request buttons stay hidden. */
+
+  var seerr = { token: null, userId: null, ready: false, prefix: null, source: null };
+
+  function fromApiClient() {
+    try {
+      var api = (window.top && window.top.ApiClient) || window.ApiClient;
+      if (!api || !api.accessToken) { return false; }
+      seerr.token = api.accessToken();
+      seerr.userId = api.getCurrentUserId && api.getCurrentUserId();
+      return !!(seerr.token && seerr.userId);
+    } catch (e) {
+      return false; // parent not reachable
+    }
+  }
+
+  /* This page is served by the plugin from Jellyfin's own origin, so it shares the web
+     client's localStorage. Jellyfin 12 no longer exposes ApiClient on window, so read the
+     stored credentials instead - by shape, not by key name, which has changed before. */
+  function fromStorage(store) {
+    if (!store) { return false; }
+
+    for (var i = 0; i < store.length; i++) {
+      var raw;
+      try { raw = store.getItem(store.key(i)); } catch (e) { continue; }
+      if (!raw || raw.indexOf('AccessToken') === -1) { continue; }
+
+      var parsed;
+      try { parsed = JSON.parse(raw); } catch (e) { continue; }
+
+      var servers = (parsed && parsed.Servers) || (Array.isArray(parsed) ? parsed : null);
+      if (!servers || !servers.length) { continue; }
+
+      // Prefer the most recently used server that still has a token.
+      servers = servers.slice().sort(function (a, b) {
+        return String(b.DateLastAccessed || '').localeCompare(String(a.DateLastAccessed || ''));
+      });
+
+      for (var j = 0; j < servers.length; j++) {
+        if (servers[j] && servers[j].AccessToken && servers[j].UserId) {
+          seerr.token = servers[j].AccessToken;
+          seerr.userId = servers[j].UserId;
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function readCredentials() {
+    if (fromApiClient()) { seerr.source = 'ApiClient'; return true; }
+
+    try { if (fromStorage(window.localStorage)) { seerr.source = 'localStorage'; return true; } } catch (e) {}
+    try { if (fromStorage(window.sessionStorage)) { seerr.source = 'sessionStorage'; return true; } } catch (e) {}
+
+    // Nothing matched: list what is there so the keys can be reported.
+    try {
+      var keys = [];
+      for (var i = 0; i < window.localStorage.length; i++) { keys.push(window.localStorage.key(i)); }
+      console.log('[Discover] No credentials found. localStorage keys:', keys);
+    } catch (e) {
+      console.log('[Discover] localStorage unreadable:', e && e.message);
+    }
+    return false;
+  }
+
+  // Jellyfin Enhanced's docs give the prefix as /jellyseerr/, but its newer docs call the
+  // feature "Seerr", so the route may have been renamed. Probe both, once.
+  var PREFIXES = ['/JellyfinEnhanced/jellyseerr', '/JellyfinEnhanced/seerr'];
+
+  function call(prefix, path, options) {
+    options = options || {};
+    // Send both auth styles: X-Emby-Token is the older one, and Jellyfin 12 prefers
+    // the Authorization header. Whichever the plugin reads, one of them satisfies it.
+    options.headers = Object.assign({
+      'X-Emby-Token': seerr.token,
+      'Authorization': 'MediaBrowser Token="' + seerr.token + '", Client="Discover", Device="Browser", DeviceId="anime-discover", Version="1.0.0"',
+      'X-Jellyfin-User-Id': seerr.userId
+    }, options.headers || {});
+
+    return fetch(prefix + path, options).then(function (r) {
+      if (r.ok) { return r.json(); }
+
+      // Keep the body: Jellyfin Enhanced explains refusals in it.
+      return r.text().then(function (body) {
+        var err = new Error('HTTP ' + r.status + (body ? ' - ' + body.slice(0, 300) : ''));
+        err.status = r.status;
+        console.log('[Discover] ' + prefix + path + ' -> ' + r.status, body);
+        throw err;
+      });
+    });
+  }
+
+  function je(path, options) {
+    if (seerr.prefix) { return call(seerr.prefix, path, options); }
+
+    return call(PREFIXES[0], path, options).then(function (res) {
+      seerr.prefix = PREFIXES[0];
+      return res;
+    }, function (err) {
+      // Only a missing route justifies trying the other prefix. An auth or validation
+      // error means the route exists, so surface it instead of hiding it behind a 404.
+      if (err.status !== 404) { throw err; }
+      return call(PREFIXES[1], path, options).then(function (res) {
+        seerr.prefix = PREFIXES[1];
+        return res;
+      });
+    });
+  }
+
+  function initSeerr() {
+    if (!readCredentials()) {
+      console.log('[Discover] No Jellyfin credentials reachable from this frame; request buttons hidden.');
+      return;
+    }
+
+    // Show the buttons as soon as we have a token. Whether the user is linked to Seerr
+    // is reported when they click, rather than silently hiding the feature.
+    seerr.ready = true;
+    document.body.classList.add('can-request');
+    console.log('[Discover] Credentials found via ' + seerr.source + ' for user ' + seerr.userId + '; request buttons enabled.');
+
+    je('/user-status').then(function (res) {
+      console.log('[Discover] Seerr proxy at ' + seerr.prefix + ', user-status:', res);
+    }).catch(function (err) {
+      console.log('[Discover] Seerr user-status failed:', err && err.message);
+    });
+  }
+
+  function statusText(r) {
+    var info = r.mediaInfo || {};
+    switch (info.status) {
+      case 5: case 4: return 'Available';
+      case 3: return 'Processing';
+      case 2: return 'Requested';
+      default: return null;
+    }
+  }
+
+  /* A dropdown needs the real season list, which the documented proxy does not provide.
+     Probe a few likely detail routes once; if none answer, fall back to a number box. */
+  var SEASON_PATHS = ['/tv/', '/media/tv/', '/details/tv/'];
+  var seasonPath;          // undefined = untried, null = unsupported
+  var seasonCache = {};
+
+  /* Season objects carry seasonNumber on some builds; on others the number only appears
+     as a string in "name". Take whichever is there, and keep the episode count for the label. */
+  function parseSeasons(data) {
+    var list = (data && data.seasons) || [];
+
+    return list.map(function (x) {
+      if (!x) { return null; }
+
+      var n = typeof x.seasonNumber === 'number' ? x.seasonNumber : parseInt(x.name, 10);
+      if (isNaN(n) || n <= 0) { return null; }   // 0 is specials
+
+      return { number: n, episodes: typeof x.episodeCount === 'number' ? x.episodeCount : null };
+    }).filter(Boolean);
+  }
+
+  function fetchSeasons(id) {
+    if (seasonPath === null) { return Promise.resolve(null); }
+    if (seasonCache[id]) { return Promise.resolve(seasonCache[id]); }
+
+    function tryPath(i) {
+      if (seasonPath) {
+        return je(seasonPath + id).then(parseSeasons, function () { return null; });
+      }
+      if (i >= SEASON_PATHS.length) { seasonPath = null; return Promise.resolve(null); }
+
+      return je(SEASON_PATHS[i] + id).then(function (data) {
+        var seasons = parseSeasons(data);
+        if (seasons.length) { seasonPath = SEASON_PATHS[i]; return seasons; }
+        return tryPath(i + 1);
+      }, function () {
+        return tryPath(i + 1);
+      });
+    }
+
+    return tryPath(0).then(function (seasons) {
+      if (seasons && seasons.length) { seasonCache[id] = seasons; }
+      return seasons;
+    });
+  }
+
+  /* Swap a row's number box for a dropdown once its seasons are known. */
+  function upgradeSeasonPicker(row, id) {
+    var input = row.querySelector('.season');
+    if (!input) { return; }
+
+    fetchSeasons(id).then(function (seasons) {
+      if (!seasons || !seasons.length || !input.parentNode) { return; }
+
+      var select = document.createElement('select');
+      select.className = 'season season-select';
+      select.title = 'Which seasons to request';
+      select.innerHTML = '<option value="">All seasons</option>' +
+        seasons.map(function (s2) {
+          var label = 'Season ' + s2.number + (s2.episodes ? ' (' + s2.episodes + ')' : '');
+          return '<option value="' + s2.number + '">' + esc(label) + '</option>';
+        }).join('');
+
+      input.parentNode.replaceChild(select, input);
+    }).catch(function () { /* keep the number box */ });
+  }
+
+  function resultRow(r) {
+    var title = r.title || r.name || r.originalTitle || r.originalName || 'Untitled';
+    var date = r.releaseDate || r.firstAirDate || '';
+    var year = date ? String(date).slice(0, 4) : '';
+    var type = r.mediaType === 'tv' ? 'TV' : (r.mediaType === 'movie' ? 'Movie' : '');
+    var poster = r.posterPath ? 'https://image.tmdb.org/t/p/w154' + r.posterPath : '';
+    var already = statusText(r);
+
+    var html = '<div class="result">';
+    html += poster ? '<img src="' + esc(poster) + '" alt="">' : '<img alt="">';
+    html += '<div class="meta"><div class="rt">' + esc(title) + '</div>';
+    html += '<div class="rs">' + esc([type, year, already].filter(Boolean).join(' · ')) + '</div></div>';
+
+    if (already) {
+      html += '<button class="req-btn" disabled>' + esc(already) + '</button>';
+    } else {
+      if (r.mediaType === 'tv') {
+        html += '<input class="season" type="number" min="1" max="99" placeholder="All" ' +
+                'title="Season number, or leave blank for all seasons">';
+      }
+      html += '<button class="req-btn" data-id="' + esc(r.id) + '" data-type="' + esc(r.mediaType) + '">Request</button>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function openModal(inner) {
+    var bg = document.createElement('div');
+    bg.className = 'modal-bg';
+    bg.innerHTML = '<div class="modal">' + inner + '</div>';
+    bg.addEventListener('click', function (e) { if (e.target === bg) { bg.remove(); } });
+    document.body.appendChild(bg);
+    return bg;
+  }
+
+  /* AniList titles carry season markers that TMDB does not use, e.g. "MARRIAGETOXIN
+     2nd Season" where TMDB has one entry called "Marriage Toxin" with seasons under it.
+     So try each title AniList knows, plus a version with those markers stripped. */
+  function queryVariants(names) {
+    var out = [];
+
+    function add(v) {
+      v = String(v || '').replace(/\s+/g, ' ').trim();
+      if (v.length < 2) { return; }
+      if (out.indexOf(v) === -1) { out.push(v); }
+    }
+
+    (names || []).forEach(function (n) {
+      add(n);
+      var stripped = String(n || '')
+        .replace(/\b\d+(st|nd|rd|th)\s+season\b/ig, '')
+        .replace(/\bseason\s*\d+\b/ig, '')
+        .replace(/\bpart\s*\d+\b/ig, '')
+        .replace(/\bcour\s*\d+\b/ig, '')
+        .replace(/\b(final|second|third|fourth)\s+season\b/ig, '')
+        .replace(/\s*[:\-–]\s*$/, '');
+      add(stripped);
+    });
+
+    return out;
+  }
+
+  function searchVariants(variants, index, found) {
+    index = index || 0;
+    found = found || [];
+    if (index >= variants.length || found.length) {
+      return Promise.resolve({ results: found, used: variants[index - 1] });
+    }
+
+    return je('/search?query=' + encodeURIComponent(variants[index]) + '&page=1&language=en')
+      .then(function (res) {
+        var results = (res && (res.results || res.Results)) || [];
+        results = results.filter(function (r) { return r.mediaType === 'tv' || r.mediaType === 'movie'; });
+        if (results.length) { return { results: results.slice(0, 8), used: variants[index] }; }
+        return searchVariants(variants, index + 1, found);
+      });
+  }
+
+  function requestFlow(names) {
+    var variants = queryVariants(names);
+    var label = (names && names[0]) || 'Request';
+
+    var bg = openModal('<h3>' + esc(label) + '</h3><p class="hint">Searching Seerr…</p>');
+    var modal = bg.querySelector('.modal');
+
+    function problem(message) {
+      modal.innerHTML = '<h3>' + esc(label) + '</h3><p class="hint">' + esc(message) + '</p>' +
+        '<button class="modal-close">Close</button>';
+      modal.querySelector('.modal-close').addEventListener('click', function () { bg.remove(); });
+    }
+
+    if (!seerr.token) {
+      problem('Not signed in to Jellyfin from this page, so requests are unavailable.');
+      return;
+    }
+    if (!variants.length) {
+      problem('No usable title to search for.');
+      return;
+    }
+
+    searchVariants(variants).then(function (res) {
+      var results = res.results;
+
+      var html = '<h3>' + esc(label) + '</h3>';
+      if (!results.length) {
+        html += '<p class="hint">Seerr found nothing for: ' + esc(variants.join(', ')) + '</p>';
+      } else {
+        html += '<p class="hint">Matched on &ldquo;' + esc(res.used) + '&rdquo;. ' +
+                'Pick the right entry; for a series, set a season number or leave it blank for all.</p>';
+        html += results.map(resultRow).join('');
+      }
+      html += '<button class="modal-close">Close</button>';
+      modal.innerHTML = html;
+
+      modal.querySelector('.modal-close').addEventListener('click', function () { bg.remove(); });
+
+      Array.prototype.forEach.call(modal.querySelectorAll('.result'), function (row) {
+        var btn = row.querySelector('.req-btn[data-type="tv"]');
+        if (btn) { upgradeSeasonPicker(row, btn.getAttribute('data-id')); }
+      });
+
+      Array.prototype.forEach.call(modal.querySelectorAll('.req-btn:not([disabled])'), function (b) {
+        b.addEventListener('click', function () {
+          var type = b.getAttribute('data-type');
+          var id = parseInt(b.getAttribute('data-id'), 10);
+
+          var seasonControl = b.parentNode.querySelector('.season');
+          var season = seasonControl ? parseInt(seasonControl.value, 10) : NaN;
+          var wanted = isNaN(season) ? null : season;
+
+          b.disabled = true;
+          b.textContent = 'Sending…';
+
+          function send(body) {
+            return je('/request', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body)
+            });
+          }
+
+          var base = { mediaType: type, mediaId: id };
+          var attempts;
+
+          if (type !== 'tv') {
+            attempts = [base];
+          } else if (wanted) {
+            // An explicit season. Array form first, since that is what Seerr documents.
+            attempts = [Object.assign({ seasons: [wanted] }, base),
+                        Object.assign({ seasons: wanted }, base)];
+          } else {
+            // Seerr rejects a TV request that does not say which seasons to fetch.
+            attempts = [Object.assign({ seasons: 'all' }, base),
+                        Object.assign({ seasons: [1] }, base),
+                        base];
+          }
+
+          (function attempt(i) {
+            send(attempts[i]).then(function () {
+              b.textContent = wanted ? 'Requested S' + wanted : 'Requested';
+            }).catch(function (err) {
+              console.log('[Discover] Request attempt ' + (i + 1) + ' failed:', err && err.message);
+              if (i + 1 < attempts.length) { attempt(i + 1); return; }
+              b.textContent = 'Failed';
+            });
+          })(0);
+        });
+      });
+    }).catch(function (err) {
+      problem('Could not reach Seerr through Jellyfin Enhanced (' + (err && err.message) + ').');
+    });
+  }
+
+  // One listener for every card, now and after any re-render.
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('.req');
+    if (!btn) { return; }
+    e.preventDefault();
+    e.stopPropagation();
+    var names;
+    try { names = JSON.parse(btn.getAttribute('data-titles')); } catch (err) { names = []; }
+    requestFlow(names);
+  });
+
+  // The page usually runs inside a Custom Tab iframe, so navigate the top frame.
+  // Same origin (the plugin serves this page from Jellyfin), so reaching window.top is allowed.
+  document.getElementById('home-btn').addEventListener('click', function () {
+    var target = '/web/#/home.html';
+    try {
+      if (window.top && window.top !== window.self) { window.top.location.href = target; return; }
+    } catch (e) { /* cross-origin: fall through */ }
+    window.location.href = target;
+  });
+
+  initSeerr();
+  buildFilters();
+  showHome();
+})();
+</script>
+</body>
+</html>
