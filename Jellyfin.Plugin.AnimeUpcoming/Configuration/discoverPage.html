@@ -154,6 +154,11 @@
     grid-template-columns: repeat(auto-fill, minmax(var(--card-w), 1fr));
   }
 
+  /* Tablets: the seven-column filter bar needs ~1010px, so wrap it to three columns. */
+  @media (max-width: 1100px) {
+    .filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+
   @media (max-width: 760px) {
     body { padding: 1.4rem 1.2rem 3rem; }
     .filters { grid-template-columns: repeat(2, 1fr); }
@@ -425,9 +430,10 @@
     .dt-hero { height: 220px; }
     .dt-head { flex-direction: column; align-items: flex-start; margin-top: -110px; padding: 0 1.2rem; gap: 1rem; }
     .dt-poster { flex-basis: auto; width: 120px; }
-    .dt-scores { padding-top: 0; }
+    .dt-scores { align-self: flex-start; padding: 0; }
     .dt-titles h1 { font-size: 1.6rem; }
-    .dt-body { grid-template-columns: 1fr; padding: 1.5rem 1.2rem 2rem; }
+    /* minmax(0, ...): a plain 1fr can't shrink below its content, and the cast strip is ~1300px wide */
+    .dt-body { grid-template-columns: minmax(0, 1fr); padding: 1.5rem 1.2rem 2rem; }
   }
 
   /* ---------- request picker (stacks above the detail panel) ---------- */
