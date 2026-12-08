@@ -35,25 +35,32 @@
     '  background: transparent; color-scheme: normal; }';
   document.head.appendChild(style);
 
+  // The poster URL is in the inline background-image, or - while Jellyfin's lazy image loader
+  // has the card off-screen - in data-src with the background set to none (imageLoader's
+  // emptyImageElement). Rows are inserted hidden and phones show few cards at once, so a card
+  // can be in either state at any time: check both, every time.
   function marker(card) {
     var img = card.querySelector('.cardImageContainer');
-    var bg = img ? (img.style.backgroundImage || '') : '';
-    var at = bg.indexOf('#au');
-    if (at < 0) { return null; }
-    try {
-      return new URLSearchParams(bg.slice(at + 1).replace(/["')]+$/, ''));
-    } catch (e) {
-      return null;
+    if (!img) { return null; }
+    var sources = [img.style.backgroundImage || '', img.getAttribute('data-src') || ''];
+    for (var i = 0; i < sources.length; i++) {
+      var at = sources[i].indexOf('#au');
+      if (at < 0) { continue; }
+      try {
+        return new URLSearchParams(sources[i].slice(at + 1).replace(/["')\s]+$/, ''));
+      } catch (e) {
+        return null;
+      }
     }
+    return null;
   }
 
   function decorate() {
-    var cards = document.querySelectorAll('.upcoming-show-card:not([data-au-seen])');
+    var cards = document.querySelectorAll('.upcoming-show-card:not(.au-card)');
     for (var i = 0; i < cards.length; i++) {
       var card = cards[i];
-      card.setAttribute('data-au-seen', '1');
       var m = marker(card);
-      if (!m) { continue; }
+      if (!m) { continue; }   // not one of ours, or not readable yet: looked at again on the next change
 
       card.classList.add('au-card');
       var air = (m.get('air') || '').toLowerCase();
@@ -158,7 +165,7 @@
   window.addEventListener('popstate', close);
 
   document.addEventListener('click', function (e) {
-    var card = e.target.closest && e.target.closest('.au-card');
+    var card = e.target.closest && e.target.closest('.upcoming-show-card');
     if (!card) { return; }
     var m = marker(card);
     if (!m) { return; }
@@ -178,6 +185,9 @@
   new MutationObserver(function () {
     if (pending) { return; }
     pending = setTimeout(function () { pending = null; decorate(); }, 150);
-  }).observe(document.documentElement, { childList: true, subtree: true });
+  }).observe(document.documentElement, {
+    childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'data-src']
+  });
   decorate();
+  if (window.console) { console.info('[anime-home] home card script loaded'); }
 })();
