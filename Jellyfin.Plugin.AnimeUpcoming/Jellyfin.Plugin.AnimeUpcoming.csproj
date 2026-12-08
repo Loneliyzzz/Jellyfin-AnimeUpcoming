@@ -19,6 +19,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Configuration\configPage.html" />
     <EmbeddedResource Include="Configuration\discoverPage.html" />
+    <EmbeddedResource Include="Configuration\homeScript.js" />
   </ItemGroup>
 
 </Project>

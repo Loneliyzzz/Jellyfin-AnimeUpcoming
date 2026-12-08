@@ -436,6 +436,12 @@
     .dt-body { grid-template-columns: minmax(0, 1fr); padding: 1.5rem 1.2rem 2rem; }
   }
 
+  /* ---------- embed mode (?embed=1): only the panel, over the Jellyfin home screen ---------- */
+
+  html.embed, html.embed body { background: transparent; }
+  html.embed body { padding: 0; }
+  html.embed .topbar, html.embed .filters, html.embed #view, html.embed .credit { display: none; }
+
   /* ---------- request picker (stacks above the detail panel) ---------- */
 
   .rq-result {
@@ -565,6 +571,7 @@
   'use strict';
 
   var BASE = location.pathname.replace(/\/Discover\/?$/i, '');
+  var EMBED = /[?&]embed=1(&|$)/.test(location.search);   // opened from the home screen (see openEmbedded)
   var viewEl = document.getElementById('view');
   var filtersEl = document.getElementById('filters');
 
@@ -1184,10 +1191,7 @@
   var detail = null;        // { bg, dt, id, media }
   var seerrLookups = {};    // AniList id -> promise of the Seerr search, shared by status line and picker
 
-  function openDetails(id) {
-    id = parseInt(id, 10);
-    if (!id) { return; }
-
+  function ensurePanel(replay) {
     if (!detail) {
       var bg = document.createElement('div');
       bg.className = 'dt-bg';
@@ -1196,12 +1200,18 @@
       document.body.appendChild(bg);
       document.body.classList.add('locked');
       detail = { bg: bg, dt: bg.querySelector('.dt') };
-    } else {
+    } else if (replay) {
       // Switching to a related title: replay the panel's entrance.
       detail.dt.style.animation = 'none';
       void detail.dt.offsetHeight;
       detail.dt.style.animation = '';
     }
+  }
+
+  function openDetails(id, noReplay) {
+    id = parseInt(id, 10);
+    if (!id) { return; }
+    ensurePanel(!noReplay);
 
     var m = known[id] || { id: id };
     detail.id = id;
@@ -1226,16 +1236,69 @@
     var bg = detail.bg;
     detail = null;
     bg.classList.add('closing');
-    setTimeout(function () { bg.remove(); }, 220);
+    setTimeout(function () {
+      bg.remove();
+      if (EMBED) { window.parent.postMessage({ source: 'anime-discover', type: 'close' }, location.origin); }
+    }, 220);
     document.body.classList.remove('locked');
   }
 
-  function detailsFailed() {
+  function detailsFailed(message) {
     var body = detail.dt.querySelector('.dt-body');
     if (body) {
-      body.innerHTML = '<div class="state" style="grid-column:1/-1">Could not load details from AniList. ' +
-                       'It may be rate limited; try again in a minute.</div>';
+      body.innerHTML = '<div class="state" style="grid-column:1/-1">' + esc(message ||
+                       'Could not load details from AniList. It may be rate limited; try again in a minute.') + '</div>';
     }
+  }
+
+  /* ---------- embed mode ----------
+     The home screen script opens this page in a full-screen frame with ?embed=1 and either
+     &id=<AniList id> (Anime Calendar's cards) or one or more &q=<title> (AnimeSchedule's cards,
+     which carry no AniList id). Titles are looked up with the same search the filter bar uses. */
+
+  function sameTitle(m, name) {
+    var n = String(name).toLowerCase().trim();
+    var t = m.title || {};
+    return [t.english, t.romaji, t.native].some(function (x) { return x && x.toLowerCase().trim() === n; }) ||
+           (m.synonyms || []).some(function (x) { return x && x.toLowerCase().trim() === n; });
+  }
+
+  // Try each title in turn; an exact title match wins, otherwise AniList's best match for the first title.
+  function resolveTitle(names) {
+    var fallback = null;
+    function attempt(i) {
+      if (i >= names.length) { return Promise.resolve(fallback); }
+      return get('/DiscoverSearch?q=' + encodeURIComponent(names[i]) + '&page=1').then(function (json) {
+        var media = (json && json.data && json.data.Page && json.data.Page.media) || [];
+        var exact = media.filter(function (m) { return sameTitle(m, names[i]); })[0];
+        if (exact) { return exact; }
+        if (!fallback && media.length) { fallback = media[0]; }
+        return attempt(i + 1);
+      }, function () { return attempt(i + 1); });
+    }
+    return attempt(0);
+  }
+
+  function openEmbedded() {
+    var params = new URLSearchParams(location.search);
+    var id = parseInt(params.get('id'), 10);
+    if (id) { openDetails(id, true); return; }
+
+    var names = params.getAll('q').filter(Boolean);
+    if (!names.length) { window.parent.postMessage({ source: 'anime-discover', type: 'close' }, location.origin); return; }
+
+    // Show the panel straight away with the title, while AniList is searched.
+    ensurePanel(false);
+    detail.id = 0;
+    detail.media = { id: 0, title: { english: names[0] } };
+    renderDetails(detail.media, true);
+
+    resolveTitle(names).then(function (m) {
+      if (!detail || detail.id !== 0) { return; }
+      if (!m) { detailsFailed('Could not find "' + names[0] + '" on AniList.'); return; }
+      known[m.id] = m;
+      openDetails(m.id, true);
+    });
   }
 
   function renderDetails(m, partial) {
@@ -1783,8 +1846,13 @@
   });
 
   initSeerr();
-  buildFilters();
-  showHome();
+  if (EMBED) {
+    document.documentElement.classList.add('embed');
+    openEmbedded();
+  } else {
+    buildFilters();
+    showHome();
+  }
 })();
 </script>
 </body>

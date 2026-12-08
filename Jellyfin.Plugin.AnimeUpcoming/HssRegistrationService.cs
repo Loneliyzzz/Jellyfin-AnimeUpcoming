@@ -9,7 +9,13 @@ namespace Jellyfin.Plugin.AnimeUpcoming;
 /// <summary>Registers the section with Home Screen Sections once the server has started.</summary>
 public sealed class HssRegistrationService : IHostedService
 {
-    public static readonly Guid SectionId = Guid.Parse("b3a7e0d2-5c14-4f8a-9e61-7d2c4a90f5b8");
+    /// <summary>
+    /// Starts with "Upcoming" on purpose: HSS's frontend draws any section whose id starts with that
+    /// using its own upcoming-card layout (poster, badge, episode line, date line), so this row looks
+    /// the same as Anime Calendar's "Upcoming Anime" row. The badge is relabelled SUB/DUB/RAW by the
+    /// home script (/AnimeUpcoming/HomeScript).
+    /// </summary>
+    public const string SectionId = "UpcomingRecentAnime";
 
     private readonly ILogger<HssRegistrationService> _log;
     private CancellationTokenSource? _cts;
@@ -83,7 +89,7 @@ public sealed class HssRegistrationService : IHostedService
         Type resultsType = typeof(AnimeSectionResults);
         string json = JsonSerializer.Serialize(new Dictionary<string, object?>
         {
-            ["id"] = SectionId.ToString(),
+            ["id"] = SectionId,
             ["displayText"] = Plugin.Instance.Configuration.SectionTitle,
             ["limit"] = 1,
             // "route" is deliberately omitted. An empty string makes the HSS frontend call

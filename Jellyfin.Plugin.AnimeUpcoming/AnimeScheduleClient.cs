@@ -12,7 +12,10 @@ public sealed record AnimeEntry(
     int? FirstEpisodeNumber,
     DateTimeOffset EpisodeDate,
     string? PosterUrl,
-    string? PageUrl);
+    string? PageUrl,
+    int? Episodes = null,
+    string? English = null,
+    string? Romaji = null);
 
 public static class AnimeScheduleClient
 {
@@ -153,7 +156,10 @@ public static class AnimeScheduleClient
                     Int(el, "SubtractedEpisodeNumber"),
                     when,
                     string.IsNullOrEmpty(img) ? null : ImageBase + img,
-                    string.IsNullOrEmpty(route) ? null : SiteBase + route));
+                    string.IsNullOrEmpty(route) ? null : SiteBase + route,
+                    Int(el, "Episodes") is int total && total > 0 ? total : null,
+                    Str(el, "English"),
+                    Str(el, "Romaji")));
             }
         }
 

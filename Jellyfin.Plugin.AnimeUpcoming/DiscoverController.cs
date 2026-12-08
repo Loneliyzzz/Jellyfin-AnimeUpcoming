@@ -34,6 +34,26 @@ public class DiscoverController : ControllerBase
         return Content(reader.ReadToEnd(), MediaTypeNames.Text.Html);
     }
 
+    /// <summary>
+    /// The home screen script (badges + click-to-open panel for the home rows). Loaded through
+    /// JavaScript Injector; see the README for the one-line loader.
+    /// </summary>
+    [HttpGet("HomeScript")]
+    [Produces("application/javascript")]
+    public ActionResult GetHomeScript()
+    {
+        Assembly assembly = typeof(DiscoverController).Assembly;
+        using Stream? stream = assembly.GetManifestResourceStream($"{typeof(Plugin).Namespace}.Configuration.homeScript.js");
+        if (stream == null)
+        {
+            return NotFound();
+        }
+
+        using StreamReader reader = new(stream);
+        Response.Headers.CacheControl = "no-cache";
+        return Content(reader.ReadToEnd(), "application/javascript");
+    }
+
     /// <summary>The five rows of the landing view, in one AniList request.</summary>
     [HttpGet("DiscoverHome")]
     [Produces(MediaTypeNames.Application.Json)]
