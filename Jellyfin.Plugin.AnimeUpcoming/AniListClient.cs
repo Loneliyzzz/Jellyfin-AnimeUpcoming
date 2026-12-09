@@ -32,6 +32,7 @@ public static class AniListClient
   season
   seasonYear
   genres
+  startDate { year month day }
   nextAiringEpisode { episode airingAt }";
 
     private static readonly string HomeQuery = $@"

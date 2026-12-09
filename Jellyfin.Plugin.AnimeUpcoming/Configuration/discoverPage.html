@@ -222,6 +222,21 @@
   .sub { font-size: .75rem; color: var(--text-dim); }
   .sub span + span::before { content: "·"; margin: 0 .35rem; }
 
+  /* when the next episode (or the premiere) airs */
+  .air {
+    display: flex; align-items: center; gap: .3rem;
+    margin-top: .3rem;
+    font-size: .72rem; font-weight: 700; letter-spacing: .01em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .air svg { flex: 0 0 auto; width: .72rem; height: .72rem; fill: currentColor; opacity: .9; }
+  .air span { overflow: hidden; text-overflow: ellipsis; }
+  .air.releasing { color: var(--blue); }
+  .air.upcoming  { color: var(--pink); }
+  .air.soon      { animation: airPulse 2s ease-in-out infinite; }
+  @keyframes airPulse { 50% { opacity: .55; } }
+  @media (prefers-reduced-motion: reduce) { .air.soon { animation: none; } }
+
   /* ---------- misc ---------- */
 
   .state { padding: 4rem 0; text-align: center; color: var(--text-dim); }
@@ -688,13 +703,73 @@
     if (m.format) { bits.push(FORMAT_LABEL[m.format] || titleCase(m.format)); }
     if (m.season && m.seasonYear) { bits.push(titleCase(m.season) + ' ' + m.seasonYear); }
     else if (m.seasonYear) { bits.push(String(m.seasonYear)); }
-    if (m.nextAiringEpisode && m.nextAiringEpisode.episode) {
-      bits.push('Ep ' + m.nextAiringEpisode.episode + ' next');
-    } else if (m.episodes) {
+    if (m.episodes) {
       bits.push(m.episodes + ' ep' + (m.episodes === 1 ? '' : 's'));
     }
     return bits.map(function (b) { return '<span>' + esc(b) + '</span>'; }).join('');
   }
+
+  /* ---------- release times ---------- */
+
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var CLOCK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm0 1.6a5.4 5.4 0 1 1 0 10.8A5.4 5.4 0 0 1 8 2.6zM7.2 4v4.4l3.3 2 .8-1.3-2.5-1.5V4z"/></svg>';
+
+  // "in 42 min", "in 5 hrs", "tomorrow", "in 3 days", then a date ("Jan 8", with the year if not this one).
+  function untilText(unix) {
+    var ms = unix * 1000 - Date.now();
+    if (ms <= 0) { return 'airing now'; }
+    var mins = Math.round(ms / 60000);
+    if (mins < 60) { return 'in ' + Math.max(1, mins) + ' min'; }
+    var hrs = Math.round(ms / 3600000);
+    if (hrs < 24) { return 'in ' + hrs + (hrs === 1 ? ' hr' : ' hrs'); }
+
+    var at = new Date(unix * 1000), today = new Date();
+    today.setHours(0, 0, 0, 0);
+    var days = Math.round((new Date(at.getFullYear(), at.getMonth(), at.getDate()) - today) / 86400000);
+    if (days === 1) { return 'tomorrow'; }
+    if (days < 7) { return 'in ' + days + ' days'; }
+    return MONTHS[at.getMonth()] + ' ' + at.getDate() + (at.getFullYear() !== today.getFullYear() ? ', ' + at.getFullYear() : '');
+  }
+
+  function fullDate(unix) {
+    return new Date(unix * 1000).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  }
+
+  function airText(n) {
+    return (n.episode === 1 ? 'Premieres ' : 'Ep ' + n.episode + ' · ') + untilText(n.airingAt);
+  }
+
+  // The card's release line: the next episode's countdown when one is scheduled; for a show
+  // that hasn't started and has no episode scheduled yet, its announced start date.
+  function airLine(m) {
+    var n = m.nextAiringEpisode;
+    var kind = m.status === 'NOT_YET_RELEASED' ? 'upcoming' : 'releasing';
+    if (n && n.airingAt) {
+      var soon = n.airingAt * 1000 - Date.now() < 86400000;
+      return '<div class="air ' + kind + (soon ? ' soon' : '') + '" data-at="' + esc(n.airingAt) + '" data-ep="' + esc(n.episode) +
+             '" title="' + esc('Episode ' + n.episode + ': ' + fullDate(n.airingAt)) + '">' + CLOCK +
+             '<span>' + esc(airText(n)) + '</span></div>';
+    }
+
+    if (m.status !== 'NOT_YET_RELEASED') { return ''; }
+    var d = m.startDate || {};
+    var when = d.year && d.month && d.day
+      ? MONTHS[d.month - 1] + ' ' + d.day + (d.year !== new Date().getFullYear() ? ', ' + d.year : '')
+      : d.year && d.month ? MONTHS[d.month - 1] + ' ' + d.year
+      : d.year ? String(d.year)
+      : null;
+    return '<div class="air upcoming">' + CLOCK + '<span>' + esc(when ? 'Premieres ' + when : 'Premiere date TBA') + '</span></div>';
+  }
+
+  // Countdowns tick over while the page is open.
+  setInterval(function () {
+    Array.prototype.forEach.call(document.querySelectorAll('.air[data-at]'), function (el) {
+      var at = parseInt(el.getAttribute('data-at'), 10);
+      var span = el.querySelector('span');
+      if (span) { span.textContent = airText({ episode: parseInt(el.getAttribute('data-ep'), 10), airingAt: at }); }
+      el.classList.toggle('soon', at * 1000 - Date.now() < 86400000);
+    });
+  }, 60000);
 
   /* delay: ms before the card animates in, or null for no entrance (cards already on screen). */
   function cardHtml(m, delay) {
@@ -725,6 +800,7 @@
     html += '</div>';
     html += '<div class="title">' + dot + esc(title) + '</div>';
     html += '<div class="sub">' + subtitle(m) + '</div>';
+    html += airLine(m);
     html += '</a>';
     return html;
   }
@@ -1142,13 +1218,6 @@
     return String(n);
   }
 
-  function relTime(unix) {
-    var days = Math.round((unix * 1000 - Date.now()) / 86400000);
-    if (days <= 0) { return 'today'; }
-    if (days === 1) { return 'tomorrow'; }
-    return 'in ' + days + ' days';
-  }
-
   // A style attribute that sets a background image; the URL is percent-escaped for CSS
   // and the whole attribute HTML-escaped, so a hostile URL cannot break out of either.
   function bgStyle(url) {
@@ -1420,7 +1489,8 @@
     function fact(label, value) { if (value) { facts.push([label, value]); } }
     fact('Status', STATUS_LABEL[m.status] || titleCase(m.status));
     if (m.nextAiringEpisode && m.nextAiringEpisode.airingAt) {
-      fact('Next Episode', 'Ep ' + m.nextAiringEpisode.episode + ' · ' + relTime(m.nextAiringEpisode.airingAt));
+      fact('Next Episode', 'Ep ' + m.nextAiringEpisode.episode + ' · ' + untilText(m.nextAiringEpisode.airingAt) +
+                           ' (' + fullDate(m.nextAiringEpisode.airingAt) + ')');
     }
     fact('Format', m.format && (FORMAT_LABEL[m.format] || titleCase(m.format)));
     fact('Episodes', m.episodes && String(m.episodes));
